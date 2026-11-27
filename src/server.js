@@ -1,0 +1,345 @@
+// Painel local: http://localhost:3000
+import express from 'express';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { ROOT } from './paths.js';
+import { config, saveConfig } from './config.js';
+import { wa, listGroups } from './whatsapp.js';
+import {
+  getQueue, getHistory, removeFromQueue, postedToday, getCoupons, removeCoupon,
+  orderedQueue, getOffer, updateOffer, pinOffer, getBlocked, releaseBlocked, removeBlocked, getStats,
+} from './db.js';
+import { filters } from './filters.js';
+import { buildReport } from './report.js';
+
+// nomes dos grupos para o relatório (consultar o WhatsApp a cada pedido é pesado)
+let groupsCache = { at: 0, list: [] };
+async function cachedGroups() {
+  if (Date.now() - groupsCache.at > 10 * 60e3) {
+    const list = await listGroups();
+    if (list.length) groupsCache = { at: Date.now(), list }; // não guarda vazio (WhatsApp desconectado)
+  }
+  return groupsCache.list;
+}
+import { addManual, linkInfo } from './sources/manual.js';
+import { collectShopee } from './sources/shopee.js';
+import { postNext, schedulerState } from './scheduler.js';
+import { formatOffer } from './format.js';
+import { cloneStats, MEDIA_DIR, recentSenders } from './clone.js';
+import { cardData, renderCard, deleteCard } from './card.js';
+import { geradorStatus, generateMeliLink } from './sources/mlgerador.js';
+import { heartbeat } from './heartbeat.js';
+import { ml, learnMyParams, toMyMlLink } from './sources/mercadolivre.js';
+
+/** Senha do painel (usuário qualquer). Comparação em tempo constante. */
+function requirePassword(password) {
+  const expected = crypto.createHash('sha256').update(password).digest();
+  return (req, res, next) => {
+    const [scheme, b64] = (req.headers.authorization || '').split(' ');
+    if (scheme === 'Basic' && b64) {
+      const pass = Buffer.from(b64, 'base64').toString().split(':').slice(1).join(':');
+      const got = crypto.createHash('sha256').update(pass).digest();
+      if (crypto.timingSafeEqual(got, expected)) return next();
+    }
+    res.set('WWW-Authenticate', 'Basic realm="Gabanna Promos", charset="UTF-8"');
+    res.status(401).send('Senha necessária');
+  };
+}
+
+export function startServer() {
+  const { port, host, password } = config.panel;
+  const local = ['127.0.0.1', 'localhost', '::1'].includes(host);
+  if (!local && !password) {
+    throw new Error('panel.host está aberto para a rede: defina panel.password no config.json antes de iniciar.');
+  }
+
+  const app = express();
+  app.disable('x-powered-by');
+  // sem senha, para monitoramento (pm2, uptime robot etc.)
+  app.get('/health', (_req, res) => res.json({ ok: true, whatsapp: wa.status, queue: getQueue().length }));
+  // "estamos ativo": sem senha, para monitoramento
+  app.get('/ativo', (_req, res) => {
+    const secs = Number(config.heartbeatSeconds ?? 5);
+    const late = heartbeat.lastAt && secs ? Date.now() - heartbeat.lastAt > secs * 3000 : false;
+    res.status(late ? 503 : 200).json({
+      mensagem: late ? 'o log de atividade parou' : 'estamos ativo',
+      ultimoLog: heartbeat.lastAt ? new Date(heartbeat.lastAt).toLocaleString('pt-BR') : null,
+      logsDesdeQueLigou: heartbeat.count,
+      ligadoHa: `${Math.floor((Date.now() - heartbeat.startedAt) / 60000)} min`,
+      intervaloSegundos: secs,
+      whatsapp: wa.status,
+      fila: getQueue().length,
+    });
+  });
+  if (password) app.use(requirePassword(password));
+  app.use(express.json({ limit: '12mb' })); // foto enviada pelo painel vem em base64
+  app.use(express.static(path.join(ROOT, 'public')));
+  app.use('/media', express.static(MEDIA_DIR));
+  const thumb = (o) => (o.imagePath ? `/media/${path.basename(o.imagePath)}` : o.imageUrl);
+
+  app.get('/api/status', (_req, res) => {
+    res.json({
+      whatsapp: { status: wa.status, qr: wa.qr, me: wa.me },
+      postedToday: postedToday(),
+      queueSize: getQueue().length,
+      scheduler: schedulerState,
+      posting: config.posting,
+      shopeeEnabled: config.shopee.enabled && !!config.shopee.appId,
+      sourceGroups: config.clone.sourceGroups,
+      clone: cloneStats,
+      ml: { ok: !!ml.params, error: ml.error, myLink: config.mercadolivre.myLink, sampleFinalUrl: ml.sampleFinalUrl },
+      gerador: geradorStatus(), // só status e conta; o login nunca sai do arquivo
+      waitingLink: getQueue().filter((q) => q.waitingLink).length,
+      blockedCount: getBlocked().length,
+    });
+  });
+
+  app.get('/api/groups', async (_req, res) => {
+    try {
+      res.json(await listGroups());
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post('/api/groups', (req, res) => {
+    const groups = Array.isArray(req.body.groups) ? req.body.groups : [];
+    const sources = Array.isArray(req.body.sourceGroups) ? req.body.sourceGroups : [];
+    // um grupo não pode ser fonte e destino ao mesmo tempo (viraria um loop)
+    config.posting.groups = groups.filter((g) => !sources.includes(g));
+    config.clone.sourceGroups = sources;
+    saveConfig();
+    res.json({ ok: true, groups: config.posting.groups, sourceGroups: sources });
+  });
+
+  // Mercado Livre: salva seu link de exemplo e aprende seus parâmetros de afiliado.
+  app.post('/api/ml-link', async (req, res) => {
+    config.mercadolivre.myLink = String(req.body.link || '').trim();
+    saveConfig();
+    await learnMyParams();
+    res.json(ml);
+  });
+
+  // Testa a conversão de um link de outro afiliado para o seu.
+  app.post('/api/ml-test', async (req, res) => {
+    try {
+      const r = await toMyMlLink(String(req.body.url || ''));
+      if (!r) return res.json({ error: ml.params || geradorStatus().configured ? 'Não é um link de produto do Mercado Livre' : ml.error });
+      if (geradorStatus().configured) {
+        // gera o meli.la oficial, igual ao que vai no post
+        try {
+          const g = await generateMeliLink(r.link);
+          return res.json({ ...r, link: g.short, code: g.code, meli: true });
+        } catch (err) {
+          return res.json({ ...r, error: `Achei o produto, mas o gerador falhou: ${err.message}` });
+        }
+      }
+      res.json(r);
+    } catch (err) {
+      res.json({ error: err.message });
+    }
+  });
+
+  // Fila na ordem em que vai sair (posição 1 = próxima).
+  app.get('/api/queue', (_req, res) => {
+    const ordered = orderedQueue(filters().priority);
+    const waiting = getQueue().filter((q) => q.waitingLink);
+    res.json([...ordered, ...waiting].map((o, i) => ({ ...o, position: i + 1, preview: formatOffer(o), thumb: thumb(o) })));
+  });
+
+  // Editar uma oferta da fila antes de sair.
+  app.patch('/api/queue/:id', (req, res) => {
+    const o = getOffer(req.params.id);
+    if (!o) return res.status(404).json({ error: 'Essa oferta não está mais na fila' });
+    const b = req.body || {};
+    const money = (v) => {
+      if (v === '' || v == null) return null;
+      const n = Number(String(v).replace(/[^\d,.]/g, '').replace(/\.(?=\d{3})/g, '').replace(',', '.'));
+      return Number.isFinite(n) && n > 0 ? n : null;
+    };
+    const fields = {};
+    if (typeof b.title === 'string' && b.title.trim()) fields.title = b.title.trim().slice(0, 160);
+    if (typeof b.text === 'string' && o.text != null) {
+      if (!b.text.includes(o.link)) return res.status(400).json({ error: 'O texto precisa continuar com o link da oferta' });
+      fields.text = b.text.trim();
+    }
+    if ('price' in b) fields.price = money(b.price);
+    if ('oldPrice' in b) fields.oldPrice = money(b.oldPrice);
+    if ('coupon' in b) fields.coupon = String(b.coupon || '').trim().toUpperCase() || null;
+    if ('imageUrl' in b) fields.imageUrl = /^https?:\/\//.test(b.imageUrl || '') ? b.imageUrl.trim() : o.imageUrl;
+    const p = fields.price ?? o.price;
+    const op = 'oldPrice' in fields ? fields.oldPrice : o.oldPrice;
+    fields.discount = p && op && op > p ? Math.round((1 - p / op) * 100) : null;
+    if (o.clone) fields.discountPct = fields.discount ?? o.discountPct;
+    res.json({ ok: true, offer: updateOffer(o.id, fields) });
+  });
+
+  app.post('/api/queue/:id/post-now', async (req, res) => {
+    res.json(await postNext({ force: true, id: req.params.id }));
+  });
+
+  app.post('/api/queue/:id/pin', (req, res) => {
+    const o = pinOffer(req.params.id, req.body?.pinned !== false);
+    res.json(o ? { ok: true } : { error: 'Essa oferta não está mais na fila' });
+  });
+
+  // Barradas: filtros ou produto que não confere. "Postar mesmo assim" manda para o topo da fila.
+  app.get('/api/blocked', (_req, res) => {
+    res.json(getBlocked().map((o) => ({ ...o, preview: formatOffer(o), thumb: thumb(o) })));
+  });
+  app.post('/api/blocked/:id/release', (req, res) => {
+    const q = releaseBlocked(req.params.id);
+    res.json(q ? { ok: true, offer: q } : { error: 'Essa oferta já está na fila ou não existe mais' });
+  });
+  app.delete('/api/blocked/:id', (req, res) => {
+    removeBlocked(req.params.id);
+    res.json({ ok: true });
+  });
+
+  // Filtros e prioridade das ofertas automáticas.
+  app.get('/api/filters', (_req, res) => res.json(filters()));
+  app.post('/api/filters', (req, res) => {
+    const b = req.body || {};
+    const n = (v, max) => {
+      const x = Number(String(v ?? 0).replace(',', '.'));
+      return Number.isFinite(x) && x >= 0 && x <= max ? x : null;
+    };
+    const next = {
+      blockWords: (Array.isArray(b.blockWords) ? b.blockWords : String(b.blockWords || '').split(/[\n,]/))
+        .map((w) => String(w).trim())
+        .filter(Boolean)
+        .slice(0, 200),
+      minPrice: n(b.minPrice, 1e6),
+      maxPrice: n(b.maxPrice, 1e6),
+      minDiscount: n(b.minDiscount, 99),
+      onlyWithCoupon: !!b.onlyWithCoupon,
+      priority: ['recent', 'discount', 'coupon'].includes(b.priority) ? b.priority : 'recent',
+    };
+    if ([next.minPrice, next.maxPrice, next.minDiscount].includes(null)) return res.status(400).json({ error: 'Preço ou desconto inválido' });
+    if (next.maxPrice && next.minPrice && next.maxPrice < next.minPrice) return res.status(400).json({ error: 'O preço máximo precisa ser maior que o mínimo' });
+    config.filters = next;
+    saveConfig();
+    res.json({ ok: true, filters: next });
+  });
+
+  // Relatório de desempenho dos últimos N dias.
+  app.get('/api/report', async (req, res) => {
+    const days = Math.min(Math.max(Number(req.query.days) || 14, 1), 60);
+    let names = {};
+    try {
+      names = Object.fromEntries((await cachedGroups()).map((g) => [g.id, g.name]));
+    } catch {}
+    res.json(buildReport({ days, history: getHistory(), stats: getStats(), groupNames: names }));
+  });
+
+  app.post('/api/queue', async (req, res) => {
+    if (!req.body.link || !/^https?:\/\//.test(req.body.link)) {
+      return res.status(400).json({ error: 'Link inválido' });
+    }
+    try {
+      const r = await addManual(req.body);
+      res.json(r.ok ? r : { ...r, error: 'Esse link já está na fila ou foi postado nos últimos 7 dias' });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Ajustes de postagem pelo painel (valem no próximo minuto, sem reiniciar).
+  app.post('/api/posting', (req, res) => {
+    const b = req.body || {};
+    const int = (v, min, max) => {
+      const n = Math.round(Number(v));
+      return Number.isFinite(n) && n >= min && n <= max ? n : null;
+    };
+    const next = {
+      intervalMinutes: int(b.intervalMinutes, 5, 240),
+      startHour: int(b.startHour, 0, 23),
+      endHour: int(b.endHour, 1, 24),
+      maxPerDay: int(b.maxPerDay, 1, 300),
+    };
+    const bad = Object.entries(next).filter(([, v]) => v === null).map(([k]) => k);
+    if (bad.length) return res.status(400).json({ error: `Valor inválido: ${bad.join(', ')}. Intervalo 5–240 min, horas 0–24, limite 1–300.` });
+    if (next.endHour <= next.startHour) return res.status(400).json({ error: 'O horário de fim precisa ser depois do início.' });
+    Object.assign(config.posting, next);
+    saveConfig();
+    res.json({ ok: true, posting: config.posting });
+  });
+
+  // "Buscar dados": título, preço, desconto, foto e seu link a partir de um link colado.
+  app.post('/api/link-info', async (req, res) => {
+    const url = String(req.body.link || '').trim();
+    if (!/^https?:\/\//.test(url)) return res.status(400).json({ error: 'Link inválido' });
+    try {
+      res.json(await linkInfo(url));
+    } catch (err) {
+      res.status(422).json({ error: err.message });
+    }
+  });
+
+  // Prévia do card de uma oferta da fila (a mesma imagem que vai no post).
+  app.get('/api/card/:id', async (req, res) => {
+    const offer = getQueue().find((q) => q.id === req.params.id) || getBlocked().find((q) => q.id === req.params.id);
+    if (!offer) return res.status(404).json({ error: 'Oferta não está mais na fila' });
+    const data = cardData(offer);
+    if (!data.price) return res.status(422).json({ error: 'Sem preço: essa oferta vai com a foto original, sem card' });
+    try {
+      const file = await renderCard({ ...data, id: `preview-${offer.id}` });
+      res.sendFile(file, () => deleteCard(file));
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.delete('/api/queue/:id', (req, res) => {
+    removeFromQueue(req.params.id);
+    res.json({ ok: true });
+  });
+
+  app.post('/api/post-now', async (_req, res) => {
+    res.json(await postNext({ force: true }));
+  });
+
+  app.post('/api/search-now', async (_req, res) => {
+    res.json({ added: await collectShopee() });
+  });
+
+  app.get('/api/history', (_req, res) => res.json(getHistory().slice(0, 100).map((o) => ({ ...o, thumb: thumb(o) }))));
+
+  // Pessoas de quem copiar (vazio = todo mundo dos grupos "Copiar de").
+  app.get('/api/senders', (_req, res) => {
+    res.json({
+      allowed: config.clone.sourceSenders,
+      recent: [...recentSenders.values()].sort((a, b) => b.at - a.at),
+    });
+  });
+  app.post('/api/senders', (req, res) => {
+    const list = Array.isArray(req.body.senders) ? req.body.senders : [];
+    config.clone.sourceSenders = [...new Set(list.map((s) => String(s).replace(/\D/g, '')).filter((s) => s.length >= 8))];
+    saveConfig();
+    res.json({ ok: true, allowed: config.clone.sourceSenders });
+  });
+
+  app.get('/api/coupons', (_req, res) => res.json(getCoupons()));
+  app.delete('/api/coupons/:code', (req, res) => {
+    removeCoupon(req.params.code);
+    res.json({ ok: true });
+  });
+
+  return new Promise((resolve) => {
+    // Express 5 chama este callback também quando dá erro (ex.: porta ocupada).
+    const server = app.listen(port, host, (err) => {
+      if (err) {
+        if (err.code === 'EADDRINUSE') {
+          // quase sempre é OUTRO robô já rodando: se este conectasse no WhatsApp, derrubaria o outro
+          console.error(`\n[painel] A porta ${port} já está em uso: provavelmente o robô JÁ ESTÁ RODANDO em outra janela.`);
+          console.error('[painel] Feche a outra janela (Ctrl+C) antes de iniciar de novo. Saindo sem conectar no WhatsApp.\n');
+        } else {
+          console.error('[painel] não abriu:', err.message);
+        }
+        process.exit(1);
+      }
+      console.log(`[painel] http://${local ? 'localhost' : host}:${port}${password ? ' (com senha)' : ''}`);
+      resolve(server);
+    });
+  });
+}

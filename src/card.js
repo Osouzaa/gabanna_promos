@@ -1,0 +1,261 @@
+// Gera a imagem da oferta ("card"): foto do produto + título, preço, % OFF e cupom.
+// Vai como foto do post; o texto com o link continua na legenda (clicável).
+import fs from 'node:fs';
+import path from 'node:path';
+import sharp from 'sharp';
+import { ROOT, DATA_DIR } from './paths.js';
+
+const W = 1080;
+const H = 1080;
+const PHOTO_H = 600; // altura da parte de cima (foto); textos começam abaixo
+// moldura branca da foto: abaixo do selo da loja e encostando no selo de desconto (efeito adesivo)
+const FRAME = { x: 56, y: 118, w: W - 112, h: PHOTO_H - 118 - 12 };
+const CARD_DIR = path.join(DATA_DIR, 'cards');
+fs.mkdirSync(CARD_DIR, { recursive: true });
+// cards só existem durante um post; os que sobraram de uma execução anterior podem ir embora
+for (const f of fs.readdirSync(CARD_DIR)) fs.rmSync(path.join(CARD_DIR, f), { force: true });
+
+const FONT = "Inter, 'Segoe UI', 'DejaVu Sans', Arial, sans-serif";
+const STORE_COLOR = { 'Mercado Livre': '#ffe600', Shopee: '#ee4d2d', Amazon: '#ff9900', Shein: '#ffffff' };
+const STORE_INK = { 'Mercado Livre': '#2d3277', Shopee: '#ffffff', Amazon: '#131921', Shein: '#000000' };
+
+const xml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]);
+const brl = (n) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+// tira emojis: o desenhista de SVG nem sempre tem fonte para eles
+const noEmoji = (s) => String(s ?? '').replace(/[\p{Extended_Pictographic}️‍]/gu, '').replace(/\s+/g, ' ').trim();
+
+/** Quebra o texto em até `max` linhas cabendo em `width` px (estimativa por caractere). */
+function wrap(text, fontSize, width, max) {
+  const perLine = Math.floor(width / (fontSize * 0.54));
+  const words = noEmoji(text).split(' ');
+  const lines = [];
+  let cur = '';
+  for (const w of words) {
+    if ((cur + ' ' + w).trim().length <= perLine) cur = (cur + ' ' + w).trim();
+    else {
+      lines.push(cur);
+      cur = w;
+    }
+  }
+  if (cur) lines.push(cur);
+  if (lines.length > max) {
+    lines.length = max;
+    lines[max - 1] = lines[max - 1].replace(/\s*\S*$/, '') + '…';
+  }
+  return lines;
+}
+
+/** Lê "R$ 1.299,90" → 1299.9 */
+export function parseBRL(s) {
+  const m = String(s).match(/R\$\s*([\d.]+(?:,\d{1,2})?)/);
+  if (!m) return null;
+  const n = Number(m[1].replace(/\./g, '').replace(',', '.'));
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+const MONEY = String.raw`R\$\s*[\d.]+(?:,\d{1,2})?`;
+// parcela: "27x R$ 135", "em até 10x de R$ 59,90", "12 x de R$ 10"
+const INSTALLMENT = new RegExp(String.raw`(\d{1,2})\s*x\s*(?:de\s*)?(${MONEY})(\s*sem\s*juros)?`, 'gi');
+
+/**
+ * Acha preço "de", "por" e parcelamento num texto de oferta copiada.
+ * O valor da parcela nunca vira preço.
+ */
+export function pricesFromText(text) {
+  const lines = String(text).split('\n').filter((l) => /R\$\s*\d/.test(l) && !/cupo[mn]/i.test(l));
+  const joined = lines.join(' ');
+
+  const inst = [...joined.matchAll(INSTALLMENT)][0];
+  const installments = inst ? { count: Number(inst[1]), value: parseBRL(inst[2]), noInterest: !!inst[3] } : null;
+
+  const clean = joined.replace(INSTALLMENT, ' '); // tira as parcelas antes de procurar os preços
+  const vals = [...clean.matchAll(new RegExp(MONEY, 'g'))].map((m) => parseBRL(m[0])).filter(Boolean);
+  if (!vals.length) return { price: null, oldPrice: null, installments };
+
+  const por = clean.match(new RegExp(String.raw`\bpor\s*:?\s*(${MONEY})`, 'i'));
+  const de = clean.match(new RegExp(String.raw`\bde\s*:?\s*(${MONEY})`, 'i'));
+  const price = por ? parseBRL(por[1]) : vals.length > 1 ? Math.min(...vals) : vals[0];
+  let oldPrice = de ? parseBRL(de[1]) : null;
+  if (!oldPrice && !por && vals.length > 1) oldPrice = Math.max(...vals); // "R$ 599 R$ 251" sem rótulos
+  return { price, oldPrice: oldPrice && oldPrice > price ? oldPrice : null, installments };
+}
+
+async function loadPhoto(src) {
+  if (!src) return null;
+  try {
+    if (Buffer.isBuffer(src)) return src;
+    if (/^https?:\/\//.test(src)) {
+      const res = await fetch(src, { signal: AbortSignal.timeout(15000) });
+      if (!res.ok) return null;
+      return Buffer.from(await res.arrayBuffer());
+    }
+    return fs.existsSync(src) ? fs.readFileSync(src) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Desenha o card e devolve o caminho do JPG.
+ * o = { id, title, store, price, oldPrice, discount, coupon, photo }
+ */
+export async function renderCard(o) {
+  const price = o.price || null;
+  const oldPrice = o.oldPrice && price && o.oldPrice > price ? o.oldPrice : null;
+  const discount = o.discount || (oldPrice ? Math.round((1 - price / oldPrice) * 100) : null);
+  const store = o.store || 'Oferta';
+
+  const P = 64; // margem
+  let y = PHOTO_H + 70;
+  const parts = [];
+
+  // selo da loja, em cima da foto
+  const storeLabel = noEmoji(store).toUpperCase();
+  const chipW = storeLabel.length * 17 + 48;
+  parts.push(`<rect x="${P - 24}" y="40" width="${chipW}" height="56" rx="28" fill="${STORE_COLOR[store] || '#0f172a'}" stroke="rgba(0,0,0,.08)"/>
+    <text x="${P - 24 + chipW / 2}" y="77" text-anchor="middle" font-family="${FONT}" font-size="24" font-weight="800" letter-spacing="1.5" fill="${STORE_INK[store] || '#fff'}">${xml(storeLabel)}</text>`);
+
+  // selo de desconto, canto superior direito
+  if (discount >= 5) {
+    parts.push(`<g transform="translate(${W - 64 - 170}, 32)">
+      <rect width="170" height="104" rx="26" fill="#d6a66b"/>
+      <text x="85" y="62" text-anchor="middle" font-family="${FONT}" font-size="50" font-weight="800" fill="#3b1f14">-${discount}%</text>
+      <text x="85" y="90" text-anchor="middle" font-family="${FONT}" font-size="20" font-weight="700" letter-spacing="3" fill="#5a3520">OFF</text></g>`);
+  }
+
+  // título
+  for (const line of wrap(o.title || 'Oferta', 42, W - P * 2, 2)) {
+    parts.push(`<text x="${P}" y="${y}" font-family="${FONT}" font-size="42" font-weight="700" fill="#f2e4d4">${xml(line)}</text>`);
+    y += 54;
+  }
+  y += 22;
+
+  // preços
+  if (oldPrice) {
+    const t = `De ${brl(oldPrice)}`;
+    parts.push(`<text x="${P}" y="${y}" font-family="${FONT}" font-size="34" fill="#b8987f">${xml(t)}</text>
+      <line x1="${P}" y1="${y - 11}" x2="${P + t.length * 16.2}" y2="${y - 11}" stroke="#b8987f" stroke-width="3"/>`);
+    y += 92;
+  } else y += 50;
+  if (price) {
+    parts.push(`<text x="${P}" y="${y}" font-family="${FONT}" font-size="40" font-weight="600" fill="#d6a66b">Por</text>
+      <text x="${P + 82}" y="${y}" font-family="${FONT}" font-size="88" font-weight="800" fill="#e8c495" letter-spacing="-2">${xml(brl(price))}</text>`);
+  }
+  const inst = o.installments;
+  if (price && inst?.count > 1 && inst.value) {
+    const t = `em até ${inst.count}x de ${brl(inst.value)}${inst.noInterest ? ' sem juros' : ''}`;
+    parts.push(`<text x="${P}" y="${y + 50}" font-family="${FONT}" font-size="32" font-weight="500" fill="#e2cdb6">${xml(t)}</text>`);
+  }
+
+  // cupom
+  if (o.coupon) {
+    const code = noEmoji(o.coupon).toUpperCase().slice(0, 22);
+    const cw = code.length * 25 + 230;
+    const cy = H - 118;
+    parts.push(`<rect x="${P}" y="${cy}" width="${cw}" height="70" rx="18" fill="rgba(214,166,107,.12)" stroke="#d6a66b" stroke-width="3" stroke-dasharray="12 8"/>
+      <text x="${P + 28}" y="${cy + 46}" font-family="${FONT}" font-size="26" font-weight="600" fill="#d6a66b">CUPOM</text>
+      <text x="${P + 150}" y="${cy + 47}" font-family="'Cascadia Code', Consolas, 'DejaVu Sans Mono', monospace" font-size="36" font-weight="700" letter-spacing="2" fill="#f2e4d4">${xml(code)}</text>`);
+  }
+
+  // Fundo Gabanna Promos: café com brilho caramelo, anéis e estrelinhas da logo ao fundo e
+  // moldura branca para a foto (fotos do ML costumam ter fundo branco). A logo entra no
+  // canto inferior direito como imagem (logo.png).
+  const star = (x, y, s) => `<path transform="translate(${x} ${y}) scale(${s})" d="M0-10 2.6-2.6 10 0 2.6 2.6 0 10-2.6 2.6-10 0-2.6-2.6Z"/>`;
+  const rings = `<g fill="none" stroke="#d6a66b" opacity=".16"><circle cx="${W - 150}" cy="${H - 330}" r="250" stroke-width="3"/><circle cx="${W - 150}" cy="${H - 330}" r="168" stroke-width="2"/></g>
+    <g fill="#d6a66b" opacity=".32">${star(W - 150, H - 580, 1.4)}${star(W - 395, H - 270, 1)}${star(W - 64, 616, 0.8)}</g>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">
+    <defs>
+      <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4a2719"/><stop offset="1" stop-color="#2a150d"/></linearGradient>
+      <radialGradient id="glowTop" cx=".5" cy="0" r=".75"><stop offset="0" stop-color="#d6a66b" stop-opacity=".30"/><stop offset="1" stop-color="#d6a66b" stop-opacity="0"/></radialGradient>
+      <radialGradient id="glowLow" cx="0" cy="1" r=".7"><stop offset="0" stop-color="#d6a66b" stop-opacity=".14"/><stop offset="1" stop-color="#d6a66b" stop-opacity="0"/></radialGradient>
+      <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%"><feGaussianBlur in="SourceAlpha" stdDeviation="14"/><feOffset dy="12"/><feComponentTransfer><feFuncA type="linear" slope=".45"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    </defs>
+    <rect width="${W}" height="${H}" fill="url(#bg)"/>
+    <rect width="${W}" height="${H}" fill="url(#glowTop)"/>
+    <rect width="${W}" height="${H}" fill="url(#glowLow)"/>
+    ${rings}
+    <rect x="${FRAME.x}" y="${FRAME.y}" width="${FRAME.w}" height="${FRAME.h}" rx="34" fill="#ffffff" filter="url(#shadow)"/>
+    ${parts.join('\n')}
+  </svg>`;
+
+  const layers = [];
+  const photo = await loadPhoto(o.photo);
+  if (photo) {
+    try {
+      // foto dentro da moldura branca, com respiro nas bordas
+      const pad = 28;
+      const boxW = FRAME.w - pad * 2;
+      const boxH = FRAME.h - pad * 2;
+      const img = await sharp(photo).resize(boxW, boxH, { fit: 'inside' }).flatten({ background: '#fff' }).png().toBuffer();
+      const meta = await sharp(img).metadata();
+      layers.push({ input: img, left: Math.round(FRAME.x + pad + (boxW - meta.width) / 2), top: Math.round(FRAME.y + pad + (boxH - meta.height) / 2) });
+    } catch (err) {
+      console.error('[card] foto inválida:', err.message);
+    }
+  }
+  if (!layers.length) {
+    // sem foto: logo grande no lugar
+    const S = 300;
+    const round = Buffer.from(`<svg width="${S}" height="${S}"><circle cx="${S / 2}" cy="${S / 2}" r="${S / 2}"/></svg>`);
+    const logo = await sharp(await sharp(fs.readFileSync(path.join(ROOT, 'public', 'logo.png'))).resize(S, S).png().toBuffer())
+      .composite([{ input: round, blend: 'dest-in' }])
+      .png()
+      .toBuffer();
+    layers.push({ input: logo, left: Math.round(FRAME.x + (FRAME.w - S) / 2), top: Math.round(FRAME.y + (FRAME.h - S) / 2) });
+  }
+
+  // marca: logo redonda no canto inferior direito
+  const L = 150;
+  const circle = Buffer.from(`<svg width="${L}" height="${L}"><circle cx="${L / 2}" cy="${L / 2}" r="${L / 2}"/></svg>`);
+  const brand = await sharp(await sharp(fs.readFileSync(path.join(ROOT, 'public', 'logo.png'))).resize(L, L).png().toBuffer())
+    .composite([{ input: circle, blend: 'dest-in' }])
+    .png()
+    .toBuffer();
+  layers.push({ input: brand, left: W - P - L + 10, top: H - L - 34 });
+
+  const svgPng = await sharp(Buffer.from(svg)).png().toBuffer();
+  const out = path.join(CARD_DIR, `${o.id || Date.now()}.jpg`);
+  await sharp(svgPng)
+    .composite(layers)
+    .jpeg({ quality: 88, mozjpeg: true })
+    .toFile(out);
+  return out;
+}
+
+/** Dados do card a partir de uma oferta da fila (manual, Shopee ou copiada de grupo). */
+export function cardData(offer) {
+  const fromText = offer.text ? pricesFromText(offer.text) : {};
+  return {
+    id: offer.id,
+    title: offer.title,
+    store: offer.store,
+    price: offer.price ?? fromText.price ?? null,
+    oldPrice: offer.oldPrice ?? fromText.oldPrice ?? null,
+    discount: offer.discount ?? null,
+    coupon: offer.coupon ?? null,
+    installments: offer.installments ?? fromText.installments ?? null,
+    photo: offer.imagePath || offer.imageUrl || null,
+  };
+}
+
+/**
+ * Imagem que vai no post. Com `message.card` ligado, gera o card; se não tiver preço
+ * (não dá para montar um card útil) ou der erro, usa a foto original.
+ */
+export async function offerImage(offer, enabled = true) {
+  const original = offer.imagePath || offer.imageUrl || null;
+  if (!enabled) return { image: original, card: null };
+  const data = cardData(offer);
+  if (!data.price) return { image: original, card: null };
+  try {
+    const card = await renderCard(data);
+    return { image: card, card };
+  } catch (err) {
+    console.error('[card] não gerou o card:', err.message);
+    return { image: original, card: null };
+  }
+}
+
+export function deleteCard(file) {
+  if (file && file.startsWith(CARD_DIR)) fs.rm(file, { force: true }, () => {});
+}

@@ -1,0 +1,9 @@
+node_modules/
+
+# Dados privados: NUNCA enviar (sessão do WhatsApp, login do ML, senha do painel)
+config.json
+data/
+auth/
+auth*/
+.env
+*.log

@@ -1,0 +1,1174 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gabanna Promos</title>
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&family=Montserrat:wght@700&display=swap" rel="stylesheet">
+<style>
+  /* Paleta Gabanna Promos: café #3b1f14 · caramelo #d6a66b · creme #f2e4d4 */
+  :root {
+    --brand-cafe: #3b1f14;
+    --brand-caramel: #d6a66b;
+    --brand-cream: #f2e4d4;
+    --bg: #f6ece0;
+    --text: #3b1f14;
+    --muted: #7d5c47;
+    --glass: rgba(255, 251, 246, .58);
+    --glass-strong: rgba(255, 251, 246, .78);
+    --edge: rgba(255, 255, 255, .85);
+    --line: rgba(59, 31, 20, .09);
+    --field: rgba(255, 252, 248, .7);
+    --shadow: 0 1px 1px rgba(59, 31, 20, .05), 0 12px 32px -8px rgba(59, 31, 20, .18);
+    --accent: #d6a66b;
+    --accent-2: #9a6a32;
+    --accent-ink: #3b1f14;
+    --btn-top: #e8c495;
+    --btn-border: rgba(154, 106, 50, .5);
+    --btn-glow: rgba(214, 166, 107, .55);
+    --ok: #3f7d4e;
+    --ok-bg: rgba(63, 125, 78, .13);
+    --danger: #b3261e;
+    --blob-1: #e9c99c;
+    --blob-2: #d6a66b;
+    --blob-3: #f2e4d4;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #24130c;
+      --text: #f2e4d4;
+      --muted: #c4a88d;
+      --glass: rgba(59, 31, 20, .58);
+      --glass-strong: rgba(74, 41, 27, .78);
+      --edge: rgba(242, 228, 212, .12);
+      --line: rgba(242, 228, 212, .09);
+      --field: rgba(242, 228, 212, .05);
+      --shadow: 0 1px 1px rgba(0, 0, 0, .3), 0 16px 40px -10px rgba(0, 0, 0, .6);
+      --accent-2: #d6a66b;
+      --ok: #7fc28f;
+      --ok-bg: rgba(127, 194, 143, .14);
+      --danger: #f08a80;
+      --blob-1: #6b3f24;
+      --blob-2: #8a5a32;
+      --blob-3: #3b1f14;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; min-height: 100vh;
+    font: 14.5px/1.5 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: var(--text); background: var(--bg);
+    -webkit-font-smoothing: antialiased;
+  }
+  /* manchas de cor atrás do vidro */
+  body::before {
+    content: ""; position: fixed; inset: -20vmax; z-index: -1; pointer-events: none;
+    background:
+      radial-gradient(30vmax 30vmax at 28% 26%, var(--blob-1), transparent 65%),
+      radial-gradient(32vmax 32vmax at 78% 32%, var(--blob-2), transparent 65%),
+      radial-gradient(34vmax 34vmax at 50% 78%, var(--blob-3), transparent 65%);
+    filter: blur(30px); opacity: .9;
+  }
+
+  /* diamante da marca, bem suave, no canto */
+  body::after {
+    content: ""; position: fixed; right: -6vmax; bottom: -8vmax; width: 46vmax; height: 46vmax; z-index: -1; pointer-events: none;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='%23b07b3e'%3E%3Ccircle cx='50' cy='50' r='48' stroke-width='.6'/%3E%3Ccircle cx='50' cy='50' r='30' stroke-width='.35'/%3E%3Cpath fill='%23b07b3e' stroke='none' d='M50 9l1.2 3.3 3.3 1.2-3.3 1.2L50 18l-1.2-3.3-3.3-1.2 3.3-1.2zM84 66l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1zM16 66l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1z'/%3E%3C/svg%3E") no-repeat center / contain;
+    opacity: .22; transform: rotate(-12deg);
+  }
+  main { max-width: 1160px; margin: 0 auto; padding: 0 16px 64px; }
+
+  /* vidro */
+  .glass, .card {
+    background: var(--glass);
+    border: 1px solid var(--edge);
+    box-shadow: var(--shadow), inset 0 1px 0 var(--edge);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    backdrop-filter: blur(24px) saturate(180%);
+  }
+  .card { border-radius: 22px; padding: 20px; position: relative; }
+
+  /* topo */
+  header.top {
+    position: sticky; top: 12px; z-index: 10; margin: 12px 0 20px;
+    display: flex; align-items: center; gap: 14px; padding: 10px 14px 10px 10px; border-radius: 20px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .brand img { width: 46px; height: 46px; border-radius: 50%; flex-shrink: 0; box-shadow: 0 4px 14px -4px rgba(59, 31, 20, .5); }
+  .brand b { display: block; font: 700 20px/1.05 'Playfair Display', Georgia, serif; letter-spacing: .04em; }
+  .brand small { color: var(--muted); font-size: 12.5px; }
+  .brand b .promo { font: 700 11px Montserrat, Inter, sans-serif; letter-spacing: .28em; color: var(--accent-2); vertical-align: 3px; margin-left: 6px; }
+  header.top .spacer { flex: 1; }
+
+  h2 { font: 700 17px/1.3 'Playfair Display', Georgia, serif; letter-spacing: .01em; margin: 0 0 6px; display: flex; align-items: center; gap: 10px; }
+  h2 .ic {
+    width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; flex-shrink: 0;
+    background: var(--glass-strong); border: 1px solid var(--edge); font-size: 15px;
+  }
+  .card > p.muted { margin: 0 0 12px; }
+
+  .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+  .stack { display: grid; gap: 16px; margin-top: 16px; }
+
+  /* números */
+  .stats { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+  .stat { padding: 12px 14px; border-radius: 16px; background: var(--glass-strong); border: 1px solid var(--edge); }
+  .stat span { display: block; color: var(--muted); font-size: 12px; font-weight: 500; }
+  .stat b { display: block; font-size: 22px; font-weight: 700; letter-spacing: -.02em; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
+  .actions button { margin: 0; }
+
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 3px 11px; border-radius: 99px;
+    font-size: 13px; font-weight: 600; background: var(--line); color: var(--muted);
+  }
+  .pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .pill.ok { background: var(--ok-bg); color: var(--ok); }
+
+  /* formulários */
+  label { display: block; font-size: 12.5px; font-weight: 500; color: var(--muted); margin: 12px 0 6px; }
+  input, textarea {
+    width: 100%; padding: 10px 12px; font: inherit; color: var(--text);
+    background: var(--field); border: 1px solid var(--line); border-radius: 12px;
+    box-shadow: inset 0 1px 2px rgba(46, 26, 14, .05); transition: border-color .15s, box-shadow .15s;
+  }
+  textarea { resize: vertical; }
+  input:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px rgba(214, 166, 107, .28); }
+  input::placeholder, textarea::placeholder { color: var(--muted); opacity: .7; }
+  .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .row4 { grid-template-columns: repeat(4, 1fr); }
+  @media (max-width: 720px) { .row4 { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 520px) { .row { grid-template-columns: 1fr; } }
+
+  button {
+    margin-top: 12px; padding: 9px 16px; border-radius: 12px; cursor: pointer;
+    font: inherit; font-weight: 600; color: var(--accent-ink);
+    background: linear-gradient(180deg, var(--btn-top), var(--accent));
+    border: 1px solid var(--btn-border);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 6px 16px -6px var(--btn-glow);
+    transition: transform .12s, filter .12s, box-shadow .12s;
+  }
+  button:hover { filter: brightness(1.05); }
+  button:active { transform: translateY(1px); }
+  button:focus-visible { outline: none; box-shadow: 0 0 0 4px rgba(214, 166, 107, .4); }
+  button.secondary {
+    color: var(--text); background: var(--glass-strong); border: 1px solid var(--edge);
+    box-shadow: inset 0 1px 0 var(--edge), 0 2px 8px -4px rgba(46, 26, 14, .2);
+  }
+  button.danger {
+    margin: 0; padding: 5px 10px; font-size: 13px; color: var(--danger);
+    background: transparent; border: 1px solid transparent; box-shadow: none;
+  }
+  button.danger:hover { background: rgba(220, 38, 38, .08); border-color: rgba(220, 38, 38, .2); }
+
+  /* grupos */
+  .groups { max-height: 360px; overflow: auto; border-radius: 14px; }
+  .groups table { width: 100%; border-collapse: collapse; font-size: 14px; color: var(--text); }
+  .groups th {
+    position: sticky; top: 0; background: var(--glass-strong); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    font-size: 12px; color: var(--muted); font-weight: 600; text-align: left; padding: 8px;
+  }
+  .groups td { padding: 8px; border-top: 1px solid var(--line); }
+  .groups td.c, .groups th.c { text-align: center; width: 76px; }
+  .groups input { width: 18px; height: 18px; accent-color: var(--accent); box-shadow: none; }
+
+  /* listas */
+  .item { border-top: 1px solid var(--line); padding: 12px 0; display: flex; gap: 12px; }
+  .item:first-child { border-top: 0; }
+  .item img { width: 60px; height: 60px; object-fit: cover; border-radius: 12px; flex-shrink: 0; border: 1px solid var(--edge); }
+  .item pre { white-space: pre-wrap; margin: 0; font: 13px/1.45 Inter, system-ui, sans-serif; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .item a { color: inherit; }
+  .scroll { max-height: 520px; overflow: auto; margin-right: -8px; padding-right: 8px; }
+  .code {
+    font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 13.5px; letter-spacing: .04em;
+    padding: 2px 8px; border-radius: 8px; border: 1px dashed var(--accent); background: rgba(214, 166, 107, .14);
+  }
+
+  .muted { color: var(--muted); font-size: 13px; }
+  .ok-text { color: var(--ok); font-weight: 500; }
+  .err-text { color: var(--danger); }
+  #msg { margin-top: 10px; font-size: 13px; }
+  .qr:not(:empty) { margin-top: 16px; }
+  .qr img { width: 240px; max-width: 100%; background: #fff; padding: 10px; border-radius: 16px; box-shadow: var(--shadow); }
+
+  footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 28px; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; }
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .glass, .card { background: var(--glass-strong); }
+  }
+  /* avisos */
+  .toasts {
+    position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 50;
+    display: grid; gap: 8px; width: min(440px, calc(100vw - 32px)); pointer-events: none;
+  }
+  .toast {
+    display: flex; gap: 10px; align-items: flex-start; padding: 12px 16px; border-radius: 16px;
+    font-weight: 500; pointer-events: auto; cursor: pointer;
+    background: var(--glass-strong); border: 1px solid var(--edge);
+    box-shadow: 0 18px 40px -12px rgba(46, 26, 14, .35), inset 0 1px 0 var(--edge);
+    -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%);
+    animation: toast-in .22s ease-out;
+  }
+  .toast .dot { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; font-size: 13px; color: #fff; }
+  .toast.ok .dot { background: var(--ok); }
+  .toast.err .dot { background: var(--danger); }
+  .toast.hide { opacity: 0; transform: translateY(8px); transition: opacity .2s, transform .2s; }
+  @keyframes toast-in { from { opacity: 0; transform: translateY(12px) scale(.98); } }
+  button[disabled] { opacity: .65; cursor: progress; }
+  .gstatus { padding: 12px 14px; border-radius: 16px; background: var(--glass-strong); border: 1px solid var(--edge); margin-bottom: 6px; }
+  .gstatus b { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-weight: 600; }
+  label.filebtn {
+    margin: 0; padding: 10px 16px; border-radius: 12px; cursor: pointer; font-weight: 600; font-size: 14.5px; color: var(--text);
+    background: var(--glass-strong); border: 1px solid var(--edge); box-shadow: inset 0 1px 0 var(--edge);
+  }
+  .lightbox {
+    position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; align-content: center; gap: 12px; padding: 16px;
+    background: rgba(20, 12, 6, .55); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); cursor: zoom-out;
+    animation: toast-in .2s ease-out;
+  }
+  .lightbox img { max-width: min(560px, 100%); max-height: 80vh; border-radius: 20px; box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .6); }
+  .lightbox .muted { color: #cbd5e1; }
+  .dirty { color: var(--accent-2); font-weight: 600; font-size: 13px; }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+  /* ---- abas ---- */
+  header.top { flex-wrap: wrap; row-gap: 10px; }
+  nav.tabs {
+    order: 3; flex-basis: 100%; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none;
+    padding: 4px; border-radius: 14px; background: var(--line);
+  }
+  nav.tabs::-webkit-scrollbar { display: none; }
+  nav.tabs button {
+    margin: 0; flex: 1 0 auto; padding: 8px 14px; border-radius: 10px; font-size: 14px; font-weight: 600;
+    color: var(--muted); background: transparent; border: 1px solid transparent; box-shadow: none; white-space: nowrap;
+  }
+  nav.tabs button:hover { color: var(--text); filter: none; }
+  nav.tabs button[aria-selected="true"] {
+    color: var(--text); background: var(--glass-strong); border-color: var(--edge);
+    box-shadow: inset 0 1px 0 var(--edge), 0 2px 8px -4px rgba(46, 26, 14, .25);
+  }
+  nav.tabs .count { display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 6px; border-radius: 99px; font-size: 12px; background: var(--accent); color: var(--accent-ink); }
+  nav.tabs .count:empty { display: none; }
+  [data-tab][hidden] { display: none !important; }
+  .tabpane { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); } /* links longos não alargam a tela */
+  .tabpane > * { min-width: 0; }
+
+  /* ---- fila ---- */
+  .q { align-items: flex-start; }
+  .q .qbody { flex: 1; min-width: 0; }
+  .q .qhead { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .q .pos { font-weight: 800; font-size: 13px; color: var(--accent-2); font-variant-numeric: tabular-nums; }
+  .badge { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 99px; font-size: 12px; font-weight: 600; background: var(--line); color: var(--muted); }
+  .badge.gold { background: rgba(214, 166, 107, .22); color: var(--accent-2); }
+  .badge.green { background: var(--ok-bg); color: var(--ok); }
+  .badge.red { background: rgba(220, 38, 38, .1); color: var(--danger); }
+  .q pre { max-height: 132px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 75%, transparent); mask-image: linear-gradient(#000 75%, transparent); }
+  .q.open pre { max-height: none; -webkit-mask-image: none; mask-image: none; }
+  .qactions { display: grid; gap: 6px; align-content: start; flex-shrink: 0; }
+  .qactions button { margin: 0; padding: 5px 10px; font-size: 13px; }
+  .editbox { margin-top: 10px; padding: 12px; border-radius: 14px; background: var(--glass-strong); border: 1px solid var(--edge); }
+  .editbox textarea { font: 13px/1.45 Inter, system-ui, sans-serif; }
+  @media (max-width: 640px) {
+    .q { flex-wrap: wrap; }
+    .qactions { grid-auto-flow: column; grid-auto-columns: max-content; overflow-x: auto; width: 100%; }
+  }
+
+  /* ---- formulário extra ---- */
+  select {
+    width: 100%; padding: 10px 12px; font: inherit; color: var(--text);
+    background: var(--field); border: 1px solid var(--line); border-radius: 12px;
+  }
+  .check { display: flex; align-items: center; gap: 8px; margin-top: 14px; color: var(--text); font-size: 14px; }
+  .check input { width: 18px; height: 18px; accent-color: var(--accent); box-shadow: none; }
+  .next { display: flex; gap: 14px; align-items: center; }
+  .next img { width: 72px; height: 72px; object-fit: cover; border-radius: 14px; border: 1px solid var(--edge); flex-shrink: 0; }
+
+  /* ---- relatório ---- */
+  :root { --chart: #b07b3e; --grid: rgba(59, 31, 20, .08); }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --chart: #c38c4e; --grid: rgba(242, 228, 212, .07); } }
+  .seg { display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--line); }
+  .seg button { margin: 0; padding: 6px 12px; font-size: 13px; color: var(--muted); background: transparent; border: 1px solid transparent; box-shadow: none; }
+  .seg button[aria-pressed="true"] { color: var(--text); background: var(--glass-strong); border-color: var(--edge); }
+  .tiles { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .tiles .stat small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .bars { position: relative; display: flex; align-items: flex-end; gap: 2px; height: 180px; padding-top: 8px;
+    background: repeating-linear-gradient(to top, var(--grid) 0 1px, transparent 1px 45px); }
+  .bars .col { flex: 1; height: 100%; display: flex; align-items: flex-end; cursor: default; }
+  .bars .col i { display: block; width: 100%; min-height: 0; background: var(--chart); border-radius: 4px 4px 0 0; }
+  .bars .col:hover i { filter: brightness(1.12); }
+  .bars .col.zero i { height: 2px !important; background: var(--grid); }
+  .axis { display: flex; gap: 2px; margin-top: 6px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .axis span { flex: 1; text-align: center; overflow: hidden; white-space: nowrap; }
+  .hbars { display: grid; gap: 8px; }
+  .hbar { display: grid; grid-template-columns: minmax(110px, 38%) 1fr auto; gap: 10px; align-items: center; font-size: 13px; }
+  .hbar .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hbar .track { height: 14px; }
+  .hbar .track i { display: block; height: 100%; background: var(--chart); border-radius: 0 4px 4px 0; min-width: 2px; }
+  .hbar b { font-variant-numeric: tabular-nums; }
+  .tip {
+    position: fixed; z-index: 70; pointer-events: none; padding: 6px 10px; border-radius: 10px; font-size: 13px;
+    background: var(--glass-strong); border: 1px solid var(--edge); box-shadow: var(--shadow);
+    -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); white-space: nowrap;
+  }
+  /* ---- modal de confirmação ---- */
+  .modal-back {
+    position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px;
+    background: rgba(36, 19, 12, .45); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+    animation: fade-in .15s ease-out;
+  }
+  .modal {
+    width: min(420px, 100%); padding: 24px; border-radius: 24px; text-align: center;
+    background: var(--glass-strong); border: 1px solid var(--edge);
+    box-shadow: 0 30px 70px -20px rgba(36, 19, 12, .55), inset 0 1px 0 var(--edge);
+    -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%);
+    animation: pop-in .18s ease-out;
+  }
+  .modal .mi {
+    width: 52px; height: 52px; margin: 0 auto 12px; border-radius: 50%; display: grid; place-items: center; font-size: 24px;
+    background: rgba(214, 166, 107, .2); border: 1px solid rgba(214, 166, 107, .45);
+  }
+  .modal.danger .mi { background: rgba(179, 38, 30, .1); border-color: rgba(179, 38, 30, .3); }
+  .modal h3 { margin: 0 0 6px; font: 700 20px/1.25 'Playfair Display', Georgia, serif; }
+  .modal p { margin: 0; color: var(--muted); font-size: 14px; }
+  .modal .detail { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--line); color: var(--text); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+  .modal .mbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
+  .modal .mbtns button { margin: 0; padding: 11px 16px; }
+  .modal.danger .mbtns .ok { background: linear-gradient(180deg, #d9534a, #b3261e); color: #fff; border-color: rgba(120, 20, 15, .5); box-shadow: 0 6px 16px -6px rgba(179, 38, 30, .55); }
+  @keyframes fade-in { from { opacity: 0; } }
+  @keyframes pop-in { from { opacity: 0; transform: translateY(8px) scale(.97); } }
+
+  table.data { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+  table.data th, table.data td { text-align: left; padding: 6px 8px; border-top: 1px solid var(--line); }
+  table.data td.n, table.data th.n { text-align: right; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<main>
+  <header class="top glass">
+    <div class="brand">
+      <img src="/logo.png" alt="">
+      <div><b>GABANNA<span class="promo">PROMOS</span></b><small>Ofertas · cupons · achadinhos · descontos</small></div>
+    </div>
+    <div class="spacer"></div>
+    <span id="wa"><span class="pill">…</span></span>
+    <nav class="tabs" role="tablist" aria-label="Seções do painel">
+      <button role="tab" data-go="inicio">Início</button>
+      <button role="tab" data-go="fila">Fila<span class="count" id="tabQueue"></span></button>
+      <button role="tab" data-go="adicionar">Adicionar</button>
+      <button role="tab" data-go="grupos">Grupos</button>
+      <button role="tab" data-go="relatorio">Relatório</button>
+      <button role="tab" data-go="config">Configurações</button>
+    </nav>
+  </header>
+
+  <!-- ================= INÍCIO ================= -->
+  <div class="tabpane" data-tab="inicio">
+    <section class="card">
+      <div class="stats">
+        <div class="stat"><span>Postados hoje</span><b id="today">0</b></div>
+        <div class="stat"><span>Na fila</span><b id="qsize">0</b></div>
+        <div class="stat"><span>Barradas</span><b id="bsize">0</b></div>
+        <div class="stat"><span>Grupos ativos</span><b id="gcount">0</b></div>
+        <div class="stat"><span>Copiadas de grupos</span><b id="cloned">0</b></div>
+      </div>
+      <div class="qr" id="qr"></div>
+      <div class="actions">
+        <button onclick="postNow(this)">Postar próxima agora</button>
+        <button class="secondary" onclick="searchNow(this)" id="shopeeBtn" hidden>Buscar ofertas Shopee</button>
+        <span id="actionMsg" class="muted"></span>
+      </div>
+      <div id="cloneWarn" class="muted" style="margin-top:10px"></div>
+    </section>
+
+    <div class="grid">
+      <section class="card">
+        <h2><span class="ic">⏭️</span>Próxima a sair</h2>
+        <div id="nextOffer" class="muted">Fila vazia</div>
+      </section>
+      <section class="card">
+        <h2><span class="ic">💛</span>Gerador de links do ML</h2>
+        <div id="geradorMini" class="muted">…</div>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2><span class="ic">🎟️</span>Cupons encontrados</h2>
+      <p class="muted">Códigos de cupom das mensagens copiadas. Cupons que não aparecem há alguns dias saem da lista.</p>
+      <div id="coupons" class="muted scroll">Nenhum ainda</div>
+    </section>
+  </div>
+
+  <!-- ================= FILA ================= -->
+  <div class="tabpane" data-tab="fila" hidden>
+    <section class="card">
+      <h2><span class="ic">📋</span>Fila</h2>
+      <p class="muted" id="queueHint">Na ordem em que vai sair. "Topo" passa a oferta na frente de todas.</p>
+      <div id="queue" class="muted">Vazia</div>
+    </section>
+    <section class="card">
+      <h2><span class="ic">🚫</span>Barradas</h2>
+      <p class="muted">Ofertas copiadas que não entraram na fila: pelos filtros ou porque o link abria outro produto. "Postar mesmo assim" manda para o topo da fila.</p>
+      <div id="blocked" class="muted scroll">Nenhuma</div>
+    </section>
+    <section class="card">
+      <h2><span class="ic">✅</span>Últimos postados</h2>
+      <div id="history" class="muted scroll">Nada ainda</div>
+    </section>
+  </div>
+
+  <!-- ================= ADICIONAR ================= -->
+  <div class="tabpane" data-tab="adicionar" hidden>
+    <div class="grid">
+      <section class="card">
+        <h2><span class="ic">➕</span>Adicionar oferta</h2>
+        <p class="muted">Cole o link: título, preços e foto são preenchidos sozinhos (Mercado Livre). Confira, ajuste e adicione.</p>
+        <label>Link do produto *</label>
+        <div style="display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center">
+          <input id="link" placeholder="https://meli.la/... ou link do produto" onpaste="setTimeout(() => fetchInfo(), 50)">
+          <button class="secondary" style="margin:0" onclick="fetchInfo(this)">Buscar dados</button>
+        </div>
+        <div id="infoOut" class="muted" style="margin-top:8px"></div>
+        <label>Título</label><input id="title" placeholder="Opcional">
+        <div class="row">
+          <div><label>Preço de</label><input id="oldPrice" placeholder="199,90" inputmode="decimal"></div>
+          <div><label>Preço por</label><input id="price" placeholder="99,90" inputmode="decimal"></div>
+          <div><label>Cupom</label><input id="coupon" placeholder="Opcional"></div>
+        </div>
+        <label>Foto do produto (para o card). Cole o endereço da imagem ou escolha um arquivo</label>
+        <div style="display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center">
+          <input id="imageUrl" placeholder="https://http2.mlstatic.com/...jpg">
+          <label class="secondary filebtn">Arquivo<input id="imageFile" type="file" accept="image/png,image/jpeg,image/webp" hidden onchange="pickImage()"></label>
+        </div>
+        <div id="imgPreview" class="muted" style="margin-top:8px"></div>
+        <button onclick="addLink(this)">Adicionar à fila</button>
+        <div id="msg"></div>
+      </section>
+      <section class="card">
+        <h2><span class="ic">🔁</span>Testar conversão</h2>
+        <p class="muted">Cole um link de promoção de outro grupo para ver o seu link e o produto encontrado.</p>
+        <label>Link</label><input id="mlTest" placeholder="https://meli.la/...">
+        <button class="secondary" onclick="testMl(this)">Converter para o meu</button>
+        <div id="mlTestOut" class="muted" style="margin-top:10px; overflow-wrap:anywhere"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ================= GRUPOS ================= -->
+  <div class="tabpane" data-tab="grupos" hidden>
+    <div class="grid">
+      <section class="card">
+        <h2><span class="ic">👥</span>Grupos</h2>
+        <p class="muted"><b>Postar</b>: seus grupos que recebem as ofertas. <b>Copiar de</b>: grupos de promoções que o robô lê e reposta com seus links.</p>
+        <div id="groups" class="groups muted">Conecte o WhatsApp para listar os grupos.</div>
+        <div class="actions">
+          <button onclick="saveGroups(this)">Salvar seleção</button>
+          <button class="secondary" onclick="loadGroups(this)">Recarregar grupos</button>
+          <span id="groupsMsg" class="muted"></span>
+        </div>
+      </section>
+      <section class="card">
+        <h2><span class="ic">👤</span>Copiar só de pessoas específicas</h2>
+        <p class="muted">Vazio = copia de todo mundo nos grupos de <b>Copiar de</b>. Com números aqui, só as ofertas dessas pessoas.</p>
+        <label>Números, um por linha, com DDD (ex.: 11 91234-5678)</label>
+        <textarea id="senders" rows="3"></textarea>
+        <div class="actions"><button onclick="saveSenders(this)">Salvar pessoas</button><span id="sendersMsg" class="muted"></span></div>
+        <label style="margin-top:18px">Quem postou links recentemente (desde que o robô ligou)</label>
+        <div id="recentSenders" class="muted scroll" style="max-height:260px">Ninguém ainda: espere chegar uma oferta no grupo.</div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ================= RELATÓRIO ================= -->
+  <div class="tabpane" data-tab="relatorio" hidden>
+    <section class="card">
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px">
+        <h2 style="margin:0"><span class="ic">📊</span>Desempenho</h2>
+        <div class="seg" role="group" aria-label="Período">
+          <button data-days="7">7 dias</button><button data-days="14" aria-pressed="true">14 dias</button><button data-days="30">30 dias</button>
+        </div>
+      </div>
+      <div class="tiles" id="repTiles"></div>
+    </section>
+    <section class="card">
+      <h2><span class="ic">📅</span>Posts por dia</h2>
+      <p class="muted">Ofertas que saíram para os grupos. Passe o mouse para ver os números.</p>
+      <div class="bars" id="repDays"></div><div class="axis" id="repDaysAxis"></div>
+      <details class="muted" style="margin-top:10px"><summary style="cursor:pointer">Ver como tabela</summary><div id="repDaysTable"></div></details>
+    </section>
+    <section class="card">
+      <h2><span class="ic">🕒</span>Posts por hora do dia</h2>
+      <div class="bars" id="repHours" style="height:140px"></div><div class="axis" id="repHoursAxis"></div>
+    </section>
+    <div class="grid">
+      <section class="card"><h2><span class="ic">📥</span>De onde vieram</h2><div class="hbars" id="repSource"></div></section>
+      <section class="card"><h2><span class="ic">🔗</span>Tipo de link</h2><div class="hbars" id="repLinks"></div></section>
+    </div>
+  </div>
+
+  <!-- ================= CONFIGURAÇÕES ================= -->
+  <div class="tabpane" data-tab="config" hidden>
+    <section class="card">
+      <h2><span class="ic">⏱️</span>Postagem</h2>
+      <p class="muted">Vale a partir do próximo minuto, sem reiniciar. O intervalo varia ±20% sozinho para parecer menos robótico.</p>
+      <div class="row row4">
+        <div><label>Intervalo (min)</label><input id="pInterval" type="number" min="5" max="240" inputmode="numeric"></div>
+        <div><label>Começa às (h)</label><input id="pStart" type="number" min="0" max="23" inputmode="numeric"></div>
+        <div><label>Termina às (h)</label><input id="pEnd" type="number" min="1" max="24" inputmode="numeric"></div>
+        <div><label>Limite por dia</label><input id="pMax" type="number" min="1" max="300" inputmode="numeric"></div>
+      </div>
+      <div class="actions"><button onclick="savePosting(this)">Salvar postagem</button><span id="postingMsg" class="muted"></span></div>
+    </section>
+
+    <section class="card">
+      <h2><span class="ic">🧹</span>Filtros e prioridade</h2>
+      <p class="muted">Valem para as ofertas copiadas de grupos (e Shopee). As barradas aparecem na aba Fila, em "Barradas". Ofertas que você adiciona no painel não passam pelos filtros.</p>
+      <label>Não postar ofertas com estas palavras (uma por linha)</label>
+      <textarea id="fWords" rows="3" placeholder="suplemento&#10;capinha"></textarea>
+      <div class="row row4">
+        <div><label>Preço mínimo (R$)</label><input id="fMin" inputmode="decimal" placeholder="0 = sem limite"></div>
+        <div><label>Preço máximo (R$)</label><input id="fMax" inputmode="decimal" placeholder="0 = sem limite"></div>
+        <div><label>Desconto mínimo (%)</label><input id="fDisc" inputmode="numeric" placeholder="0 = qualquer"></div>
+        <div><label>O que sai primeiro</label>
+          <select id="fPriority">
+            <option value="recent">A mais nova</option>
+            <option value="discount">Maior desconto</option>
+            <option value="coupon">Com cupom</option>
+          </select></div>
+      </div>
+      <label class="check"><input type="checkbox" id="fCoupon"> Só copiar ofertas que tenham cupom</label>
+      <div class="actions"><button onclick="saveFilters(this)">Salvar filtros</button><span id="filtersMsg" class="muted"></span></div>
+    </section>
+
+    <section class="card">
+      <h2><span class="ic">💛</span>Mercado Livre: links de afiliado</h2>
+      <p class="muted">O Gabanna Promos gera um <b>meli.la oficial</b> para cada oferta, pelo Gerador de links do portal. O link abre o seu perfil e mostra "Indicado por".</p>
+      <div id="geradorStatus" class="gstatus">…</div>
+      <details class="muted" style="margin-top:12px">
+        <summary style="cursor:pointer">Como conectar ou reconectar o gerador</summary>
+        <ol style="padding-left:18px;margin:8px 0 0">
+          <li>No navegador, entre no ML <b>com a conta que deve receber a comissão</b> e abra o Gerador de links do portal de afiliados.</li>
+          <li>F12 → aba <b>Rede</b> → marque "Preservar log" → filtro <b>Fetch/XHR</b>.</li>
+          <li>Gere um link de qualquer produto. Clique com o botão direito na linha <b>createLink</b> → Copiar → <b>Copiar como cURL (bash)</b>.</li>
+          <li>Cole no arquivo <code>data/ml-gerador.txt</code> da pasta do robô e salve. Ele recarrega sozinho.</li>
+        </ol>
+        <p>⚠️ Esse arquivo tem o login da conta. Não envie para ninguém.</p>
+      </details>
+      <details class="muted" style="margin-top:8px">
+        <summary style="cursor:pointer">Link padrão (usado quando o gerador falha)</summary>
+        <p>Um link seu gerado no portal. O robô copia dele a sua identificação para montar o link padrão. <b>Não mostra "Indicado por".</b></p>
+        <label>Um link seu gerado no portal</label><input id="mlLink" placeholder="https://meli.la/...">
+        <button class="secondary" onclick="saveMl(this)">Salvar e testar</button>
+        <div id="mlStatus" class="muted" style="margin-top:10px"></div>
+      </details>
+    </section>
+  </div>
+
+  <footer>Gabanna Promos · painel local</footer>
+</main>
+
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+<div class="tip" id="tip" hidden></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const brl = (n) => Number(n).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const brNum = (n) => (n == null ? '' : Number(n).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+const api = async (url, opts = {}) => {
+  const res = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...opts });
+  let body = null;
+  try { body = await res.json(); } catch {}
+  if (!res.ok) throw new Error(body?.error || `O servidor respondeu ${res.status}`);
+  return body;
+};
+
+/** Aviso flutuante. type: 'ok' | 'err'. Some sozinho; clique fecha. */
+function toast(text, type = 'ok', ms = 4000) {
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.innerHTML = `<span class="dot">${type === 'ok' ? '✓' : '!'}</span><span>${esc(text)}</span>`;
+  const close = () => { el.classList.add('hide'); setTimeout(() => el.remove(), 200); };
+  el.onclick = close;
+  $('toasts').append(el);
+  setTimeout(close, type === 'err' ? 7000 : ms);
+}
+
+/** Roda uma ação do botão: mostra "label..." nele, trava cliques repetidos e avisa se der erro. */
+async function busy(btn, label, fn) {
+  const old = btn?.textContent;
+  if (btn) { btn.disabled = true; btn.textContent = label; }
+  try {
+    return await fn();
+  } catch (err) {
+    toast(err.message === 'Failed to fetch' ? 'Sem conexão com o robô. Ele está rodando?' : err.message, 'err');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = old; }
+  }
+}
+
+/**
+ * Modal de confirmação na identidade da marca (no lugar do confirm() do navegador).
+ * ask({ icon, title, message, detail, ok, cancel, danger }) → Promise<boolean>
+ */
+function ask({ icon = '❔', title, message = '', detail = '', ok = 'Confirmar', cancel = 'Cancelar', danger = false }) {
+  return new Promise((resolve) => {
+    const back = document.createElement('div');
+    back.className = 'modal-back';
+    back.innerHTML = `<div class="modal ${danger ? 'danger' : ''}" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+      <div class="mi" aria-hidden="true">${icon}</div>
+      <h3 id="mTitle">${esc(title)}</h3>
+      ${message ? `<p>${esc(message)}</p>` : ''}
+      ${detail ? `<div class="detail">${esc(detail)}</div>` : ''}
+      <div class="mbtns"><button class="secondary cancel">${esc(cancel)}</button><button class="ok">${esc(ok)}</button></div>
+    </div>`;
+    const done = (v) => { document.removeEventListener('keydown', onKey); back.remove(); resolve(v); };
+    const onKey = (e) => { if (e.key === 'Escape') done(false); if (e.key === 'Enter') done(true); };
+    back.addEventListener('click', (e) => { if (e.target === back) done(false); });
+    back.querySelector('.cancel').onclick = () => done(false);
+    back.querySelector('.ok').onclick = () => done(true);
+    document.addEventListener('keydown', onKey);
+    document.body.append(back);
+    back.querySelector('.ok').focus();
+  });
+}
+
+// ===================== ABAS =====================
+const TABS = ['inicio', 'fila', 'adicionar', 'grupos', 'relatorio', 'config'];
+let tab = 'inicio';
+function showTab(t, { push = true } = {}) {
+  if (!TABS.includes(t)) t = 'inicio';
+  tab = t;
+  document.querySelectorAll('[data-tab]').forEach((el) => (el.hidden = el.dataset.tab !== t));
+  document.querySelectorAll('nav.tabs [data-go]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.go === t)));
+  if (push && location.hash !== '#' + t) history.replaceState(null, '', '#' + t);
+  try { localStorage.setItem('gabanna.tab', t); } catch {}
+  if (t === 'fila') quiet(loadQueueTab)();
+  if (t === 'relatorio') quiet(loadReport)();
+  if (t === 'grupos') { quiet(loadSenders)(); if (!groupsLoaded) quiet(loadGroups)(); }
+  if (t === 'config') quiet(loadFilters)();
+  window.scrollTo({ top: 0 });
+}
+document.querySelectorAll('nav.tabs [data-go]').forEach((b) => (b.onclick = () => showTab(b.dataset.go)));
+window.addEventListener('hashchange', () => showTab(location.hash.slice(1), { push: false }));
+
+// ===================== STATUS / INÍCIO =====================
+let activeGroups = [];
+let sourceGroups = [];
+let mlFilled = false;
+let postingFilled = false;
+
+function geradorHtml(g, waiting) {
+  return !g.configured
+    ? `<span class="pill">não conectado</span><div class="muted" style="margin-top:6px">${esc(g.error || '')}. Veja "Como conectar" em Configurações.</div>`
+    : `<span class="pill ${g.ok ? 'ok' : ''}">${g.ok ? 'gerador conectado' : 'sessão expirou'}</span>
+       <div style="margin-top:6px">Conta: <b>${esc(g.account || '?')}</b> · etiqueta <b>${esc(g.tag)}</b></div>
+       <div class="muted">${g.generated} link(s) oficial(is) gerado(s) desde que ligou${g.lastAt ? ` · último às ${new Date(g.lastAt).toLocaleTimeString('pt-BR')}` : ''}</div>
+       ${g.fallbacks ? `<div class="err-text" style="margin-top:4px">${g.fallbacks} post(s) saíram com o link padrão porque o gerador falhou</div>` : ''}
+       ${g.error ? `<div class="err-text" style="margin-top:4px">Último erro: ${esc(g.error)}. Os posts continuam saindo com o link padrão.</div>` : ''}`;
+}
+
+async function refresh() {
+  const s = await api('/api/status');
+  $('wa').innerHTML = `<span class="pill ${s.whatsapp.status === 'conectado' ? 'ok' : ''}">${esc(s.whatsapp.status)}</span>`;
+  $('today').textContent = `${s.postedToday}/${s.posting.maxPerDay}`;
+  $('qsize').textContent = s.queueSize;
+  $('tabQueue').textContent = s.queueSize || '';
+  $('bsize').textContent = s.blockedCount ?? 0;
+  $('gcount').textContent = s.posting.groups.length;
+  $('cloned').textContent = s.clone.queued;
+  $('shopeeBtn').hidden = !s.shopeeEnabled;
+  activeGroups = s.posting.groups;
+  sourceGroups = s.sourceGroups;
+  if (!postingFilled) {
+    $('pInterval').value = s.posting.intervalMinutes; $('pStart').value = s.posting.startHour;
+    $('pEnd').value = s.posting.endHour; $('pMax').value = s.posting.maxPerDay;
+    postingFilled = true;
+  }
+  showPostingEstimate(s.posting);
+  const mm = s.clone.lastMismatch;
+  $('cloneWarn').innerHTML = s.clone.mismatch
+    ? `<span class="err-text">⚠️ ${s.clone.mismatch} oferta(s) barrada(s) porque o link abria outro produto.</span>
+       Última às ${new Date(mm.at).toLocaleTimeString('pt-BR')}: "<b>${esc(mm.title)}</b>" abria "${esc(mm.product)}". Veja em <a href="#fila">Fila → Barradas</a>.`
+    : '';
+  if (!mlFilled) { $('mlLink').value = s.ml.myLink || ''; mlFilled = true; }
+  showMl(s.ml);
+  $('geradorStatus').innerHTML = geradorHtml(s.gerador);
+  $('geradorMini').innerHTML = geradorHtml(s.gerador);
+  $('qr').innerHTML = s.whatsapp.qr
+    ? `<p class="muted">No celular do robô: WhatsApp → Aparelhos conectados → Conectar aparelho.</p><img src="${s.whatsapp.qr}" alt="QR Code do WhatsApp">`
+    : '';
+
+  if (tab === 'inicio') await loadHome();
+  if (tab === 'fila') await loadQueueTab();
+}
+
+async function loadHome() {
+  const q = await api('/api/queue');
+  const o = q[0];
+  $('nextOffer').innerHTML = o
+    ? `<div class="next">${o.thumb ? `<img src="${esc(o.thumb)}" alt="">` : ''}
+        <div style="min-width:0"><b>${esc(o.title)}</b><br><span class="muted">${esc(o.store)}${o.price ? ` · ${brl(o.price)}` : ''}${o.coupon ? ` · cupom ${esc(o.coupon)}` : ''}</span></div></div>
+       <div class="actions"><button class="secondary" onclick="showTab('fila')">Ver a fila (${q.length})</button></div>`
+    : 'Fila vazia';
+  const c = await api('/api/coupons');
+  $('coupons').innerHTML = c.length ? c.map((x) => `
+    <div class="item" style="align-items:center">
+      <div style="flex:1;min-width:0"><b class="code">${esc(x.code)}</b> <span class="muted">· ${esc(x.store)} · visto ${x.count}x · último ${new Date(x.lastSeen).toLocaleString('pt-BR')}</span><br>
+        <a class="muted" href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.title)}</a></div>
+      <button class="secondary" style="margin:0" onclick="copyCode('${esc(x.code)}', this)">copiar</button>
+      <button class="danger" onclick="delCoupon('${esc(x.code)}')">remover</button></div>`).join('') : 'Nenhum ainda';
+}
+
+// ===================== FILA =====================
+let editing = null; // id em edição: a atualização automática não redesenha a fila
+const linkBadge = (o) => (o.store !== 'Mercado Livre' ? '' : o.linkType === 'meli' || /meli\.la/.test(o.link) ? '<span class="badge green">link oficial</span>' : o.linkType === 'padrao' ? '<span class="badge red">link padrão</span>' : '');
+
+function queueItem(o) {
+  const disc = o.discount || o.discountPct;
+  return `<div class="item q" id="q-${o.id}">
+    ${o.thumb ? `<img src="${esc(o.thumb)}" alt="">` : ''}
+    <div class="qbody">
+      <div class="qhead">
+        <span class="pos">#${o.position}</span>
+        ${o.pinnedAt ? '<span class="badge gold">no topo</span>' : ''}
+        ${o.manual ? '<span class="badge">adicionada</span>' : o.clone ? '<span class="badge">copiada</span>' : ''}
+        ${disc ? `<span class="badge green">-${disc}%</span>` : ''}
+        ${o.coupon ? `<span class="badge gold">cupom ${esc(o.coupon)}</span>` : ''}
+        ${linkBadge(o)}
+      </div>
+      <pre onclick="this.closest('.q').classList.toggle('open')" title="Clique para ver tudo">${esc(o.preview)}</pre>
+      <div class="editbox" id="edit-${o.id}" hidden></div>
+    </div>
+    <div class="qactions">
+      <button onclick="postThis('${o.id}', this)">postar agora</button>
+      ${o.pinnedAt ? `<button class="secondary" onclick="pin('${o.id}', false, this)">tirar do topo</button>` : `<button class="secondary" onclick="pin('${o.id}', true, this)">↑ topo</button>`}
+      <button class="secondary" onclick="openEdit('${o.id}')">editar</button>
+      <button class="secondary" onclick="previewCard('${o.id}', this)">ver card</button>
+      <button class="danger" onclick="del('${o.id}')">remover</button>
+    </div></div>`;
+}
+
+let queueCache = [];
+async function loadQueueTab() {
+  if (editing) return; // não apaga o que você está editando
+  queueCache = await api('/api/queue');
+  $('queue').innerHTML = queueCache.length ? queueCache.map(queueItem).join('') : 'Vazia';
+
+  const b = await api('/api/blocked');
+  $('blocked').innerHTML = b.length ? b.slice(0, 40).map((o) => `
+    <div class="item q">${o.thumb ? `<img src="${esc(o.thumb)}" alt="">` : ''}
+      <div class="qbody">
+        <div class="qhead"><span class="badge red">${esc(o.blockedReason)}</span><span class="muted">${new Date(o.createdAt).toLocaleString('pt-BR')}</span></div>
+        <pre onclick="this.closest('.q').classList.toggle('open')">${esc(o.preview)}</pre>
+      </div>
+      <div class="qactions">
+        <button onclick="release('${o.id}', this)">postar mesmo assim</button>
+        <button class="secondary" onclick="previewCard('${o.id}', this)">ver card</button>
+        <button class="danger" onclick="delBlocked('${o.id}')">descartar</button>
+      </div></div>`).join('') : 'Nenhuma';
+
+  const h = await api('/api/history');
+  $('history').innerHTML = h.length ? h.slice(0, 30).map((o) => `
+    <div class="item">${o.thumb ? `<img src="${esc(o.thumb)}" alt="">` : ''}
+      <div><b>${esc(o.title.slice(0, 80))}</b><br><span class="muted">${esc(o.store)} · ${new Date(o.postedAt).toLocaleString('pt-BR')} · ${o.result === 'ok' ? 'enviada' : 'falhou'}</span> ${linkBadge(o)}</div></div>`).join('') : 'Nada ainda';
+}
+
+function openEdit(id) {
+  const o = queueCache.find((x) => x.id === id);
+  if (!o) return;
+  editing = id;
+  const box = $('edit-' + id);
+  box.hidden = false;
+  box.innerHTML = `
+    <label>Título (vai no card)</label><input id="e-title" value="${esc(o.title)}">
+    <div class="row">
+      <div><label>Preço de</label><input id="e-old" value="${esc(brNum(o.oldPrice))}" inputmode="decimal"></div>
+      <div><label>Preço por</label><input id="e-price" value="${esc(brNum(o.price))}" inputmode="decimal"></div>
+      <div><label>Cupom</label><input id="e-coupon" value="${esc(o.coupon || '')}"></div>
+    </div>
+    <label>Foto (endereço da imagem)</label><input id="e-img" value="${esc(o.imageUrl || '')}" placeholder="${o.imagePath ? 'usando a foto da mensagem' : 'https://...'}">
+    ${o.text != null ? `<label>Texto do post (mantenha o link)</label><textarea id="e-text" rows="8">${esc(o.text)}</textarea>` : ''}
+    <div class="actions"><button onclick="saveEdit('${id}', this)">Salvar</button><button class="secondary" onclick="closeEdit()">Cancelar</button></div>`;
+  box.closest('.q').classList.add('open');
+  $('e-title').focus();
+}
+function closeEdit() { editing = null; quiet(loadQueueTab)(); }
+function saveEdit(id, btn) {
+  return busy(btn, 'Salvando...', async () => {
+    const body = { title: $('e-title').value, price: $('e-price').value, oldPrice: $('e-old').value, coupon: $('e-coupon').value, imageUrl: $('e-img').value };
+    if ($('e-text')) body.text = $('e-text').value;
+    await api('/api/queue/' + id, { method: 'PATCH', body: JSON.stringify(body) });
+    toast('Oferta atualizada.');
+    editing = null;
+    await loadQueueTab();
+  });
+}
+async function postThis(id, btn) {
+  const o = queueCache.find((x) => x.id === id);
+  const ok = await ask({
+    icon: '📣', title: 'Postar agora?', ok: 'Postar agora',
+    message: `A oferta vai para ${activeGroups.length} grupo(s), fora do intervalo normal.`,
+    detail: o?.title || '',
+  });
+  if (!ok) return;
+  return busy(btn, 'Postando...', async () => {
+    const r = await api(`/api/queue/${id}/post-now`, { method: 'POST' });
+    toast(r.ok ? `Oferta enviada para ${r.sent} grupo(s).` : `Não postou: ${r.reason}`, r.ok ? 'ok' : 'err');
+    refresh();
+  });
+}
+function pin(id, pinned, btn) {
+  return busy(btn, '...', async () => {
+    await api(`/api/queue/${id}/pin`, { method: 'POST', body: JSON.stringify({ pinned }) });
+    toast(pinned ? 'Oferta no topo: é a próxima a sair.' : 'Oferta voltou para a ordem normal.');
+    await loadQueueTab();
+  });
+}
+function release(id, btn) {
+  return busy(btn, 'Movendo...', async () => {
+    const r = await api(`/api/blocked/${id}/release`, { method: 'POST' });
+    if (r.error) throw new Error(r.error);
+    toast('Movida para o topo da fila.');
+    refresh();
+  });
+}
+async function delBlocked(id) {
+  await busy(null, '', async () => { await api('/api/blocked/' + id, { method: 'DELETE' }); toast('Oferta descartada.'); });
+  quiet(loadQueueTab)();
+}
+async function del(id) {
+  const o = queueCache.find((x) => x.id === id);
+  const ok = await ask({
+    icon: '🗑️', title: 'Remover da fila?', ok: 'Remover', danger: true,
+    message: 'A oferta não será postada. Isso não pode ser desfeito.',
+    detail: o?.title || '',
+  });
+  if (!ok) return;
+  await busy(null, '', async () => { await api('/api/queue/' + id, { method: 'DELETE' }); toast('Oferta removida da fila.'); });
+  editing = null;
+  refresh();
+}
+
+/** Abre a prévia do card (a imagem que vai no post). */
+function previewCard(id, btn) {
+  return busy(btn, 'Gerando...', async () => {
+    const res = await fetch('/api/card/' + id);
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Não gerou o card');
+    const url = URL.createObjectURL(await res.blob());
+    const box = document.createElement('div');
+    box.className = 'lightbox';
+    box.innerHTML = `<img src="${url}" alt="Card da oferta"><span class="muted">Clique fora para fechar</span>`;
+    box.onclick = () => { box.remove(); URL.revokeObjectURL(url); };
+    document.body.append(box);
+  });
+}
+
+function postNow(btn) {
+  return busy(btn, 'Postando...', async () => {
+    const r = await api('/api/post-now', { method: 'POST' });
+    $('actionMsg').textContent = r.ok ? `Enviado para ${r.sent} grupo(s).` : r.reason;
+    toast(r.ok ? `Oferta enviada para ${r.sent} grupo(s).` : `Não postou: ${r.reason}`, r.ok ? 'ok' : 'err');
+    refresh();
+  });
+}
+function searchNow(btn) {
+  return busy(btn, 'Buscando...', async () => {
+    const r = await api('/api/search-now', { method: 'POST' });
+    toast(`${r.added} nova(s) oferta(s) na fila.`);
+    refresh();
+  });
+}
+async function copyCode(code, btn) {
+  try { await navigator.clipboard.writeText(code); btn.textContent = 'copiado'; } catch { prompt('Copie o cupom:', code); }
+  setTimeout(() => (btn.textContent = 'copiar'), 1500);
+}
+async function delCoupon(code) {
+  await busy(null, '', async () => { await api('/api/coupons/' + encodeURIComponent(code), { method: 'DELETE' }); toast(`Cupom ${code} removido.`); });
+  refresh();
+}
+
+// ===================== ADICIONAR =====================
+let imageData = null;
+function pickImage() {
+  const f = $('imageFile').files[0];
+  if (!f) return;
+  if (f.size > 8e6) { toast('Imagem grande demais (máximo 8 MB).', 'err'); $('imageFile').value = ''; return; }
+  const r = new FileReader();
+  r.onload = () => {
+    imageData = r.result;
+    $('imgPreview').innerHTML = `<div class="item" style="align-items:center;padding:0"><img src="${imageData}" alt=""><span>${esc(f.name)}</span>
+      <button class="danger" onclick="imageData=null;$('imageFile').value='';$('imgPreview').innerHTML=''">tirar</button></div>`;
+  };
+  r.readAsDataURL(f);
+}
+
+/** Lê o link colado e preenche título, preços e foto (só os campos vazios). */
+function fetchInfo(btn) {
+  const url = $('link').value.trim();
+  if (!/^https?:\/\//.test(url)) return btn && toast('Cole um link primeiro.', 'err');
+  return busy(btn || null, 'Buscando...', async () => {
+    $('infoOut').textContent = 'Lendo o produto...';
+    const r = await api('/api/link-info', { method: 'POST', body: JSON.stringify({ link: url }) });
+    const fill = (id, v) => { if (v != null && v !== '' && !$(id).value) $(id).value = v; };
+    fill('title', r.title);
+    fill('price', r.price != null ? brNum(r.price) : '');
+    fill('oldPrice', r.oldPrice != null ? brNum(r.oldPrice) : '');
+    if (r.image && !imageData) fill('imageUrl', r.image);
+    const bits = [
+      r.price != null && `<b>${brl(r.price)}</b>`,
+      r.oldPrice && `de <s>${brl(r.oldPrice)}</s>`,
+      r.discount && `<span class="ok-text">${r.discount}% OFF</span>`,
+      r.installments && `${r.installments.count}x de ${brl(r.installments.value)}${r.installments.noInterest ? ' sem juros' : ''}`,
+      r.couponPrice && `${brl(r.couponPrice)} com cupom`,
+    ].filter(Boolean).join(' · ');
+    $('infoOut').innerHTML = `<div class="item" style="align-items:center;padding:0;border:0">
+      ${r.image ? `<img src="${esc(r.image)}" alt="">` : ''}
+      <div style="min-width:0"><b>${esc(r.title || 'Sem título')}</b><br>${bits || 'Preço não encontrado: preencha à mão'}<br>
+      <span class="muted">Seu link: ${esc(r.link)}${r.linkType === 'meli' ? ' <span class="ok-text">(oficial)</span>' : r.linkType === 'padrao' ? ' (padrão)' : ''}</span></div></div>`;
+    toast(r.price != null ? 'Dados do produto preenchidos. Confira e adicione.' : 'Achei o produto, mas não o preço.', r.price != null ? 'ok' : 'err');
+  });
+}
+
+function addLink(btn) {
+  return busy(btn, 'Adicionando...', async () => {
+    const body = Object.fromEntries(['link', 'title', 'price', 'oldPrice', 'coupon', 'imageUrl'].map((k) => [k, $(k).value]));
+    if (imageData) body.imageData = imageData;
+    $('msg').textContent = '';
+    const r = await api('/api/queue', { method: 'POST', body: JSON.stringify(body) });
+    if (r.error) {
+      $('msg').innerHTML = `<span class="err-text">${esc(r.error)}</span>`;
+      toast(r.error, 'err');
+    } else {
+      $('msg').innerHTML = `<span class="ok-text">✓ Adicionado: ${esc(r.offer.title)}</span>`;
+      toast('Oferta adicionada à fila.');
+      ['link', 'title', 'price', 'oldPrice', 'coupon', 'imageUrl'].forEach((k) => ($(k).value = ''));
+      imageData = null; $('imageFile').value = ''; $('imgPreview').innerHTML = ''; $('infoOut').innerHTML = '';
+    }
+    refresh();
+  });
+}
+
+function testMl(btn) {
+  return busy(btn, 'Convertendo...', async () => {
+    $('mlTestOut').textContent = 'Convertendo...';
+    const r = await api('/api/ml-test', { method: 'POST', body: JSON.stringify({ url: $('mlTest').value }) });
+    $('mlTestOut').innerHTML = r.error
+      ? `<span class="err-text">${esc(r.error)}</span>`
+      : `Produto ${esc(r.itemId)}${r.meli ? ' · <span class="ok-text">link oficial do portal</span>' : ' · <span class="err-text">link padrão (sem "Indicado por")</span>'}<br>
+         <a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(r.link)}</a>${r.code ? `<br>Código para o buscador do ML: <b>${esc(r.code)}</b>` : ''}`;
+    toast(r.error ? `Não converteu: ${r.error}` : 'Link convertido para o seu.', r.error ? 'err' : 'ok');
+  });
+}
+
+// ===================== GRUPOS =====================
+let groupsLoaded = false;
+function loadGroups(btn) {
+  return busy(btn, 'Carregando...', async () => {
+    const g = await api('/api/groups');
+    if (!Array.isArray(g) || !g.length) {
+      $('groups').textContent = 'Nenhum grupo (WhatsApp conectado?)';
+      if (btn) toast('Nenhum grupo encontrado. Confira se o WhatsApp está conectado.', 'err');
+      return;
+    }
+    groupsLoaded = true;
+    $('groups').innerHTML = `<table><tr><th>Grupo</th><th class="c">Postar</th><th class="c">Copiar de</th></tr>` +
+      g.map((x) => `<tr><td>${esc(x.name)} <span class="muted">(${x.size})</span></td>
+        <td class="c"><input type="checkbox" class="post" value="${esc(x.id)}" ${activeGroups.includes(x.id) ? 'checked' : ''}></td>
+        <td class="c"><input type="checkbox" class="src" value="${esc(x.id)}" ${sourceGroups.includes(x.id) ? 'checked' : ''}></td></tr>`).join('') +
+      `</table>`;
+    $('groupsMsg').textContent = '';
+    if (btn) toast(`${g.length} grupo(s) carregado(s).`);
+  });
+}
+document.addEventListener('change', (e) => {
+  if (e.target.matches('#groups input')) $('groupsMsg').innerHTML = '<span class="dirty">● Alterações não salvas</span>';
+});
+function saveGroups(btn) {
+  return busy(btn, 'Salvando...', async () => {
+    const pick = (cls) => [...document.querySelectorAll(`#groups input.${cls}:checked`)].map((i) => i.value);
+    const post = pick('post');
+    const r = await api('/api/groups', { method: 'POST', body: JSON.stringify({ groups: post, sourceGroups: pick('src') }) });
+    const text = `Salvo! Postando em ${r.groups.length} grupo(s) e copiando de ${r.sourceGroups.length}.`;
+    toast(text);
+    const both = post.length - r.groups.length;
+    if (both > 0) toast(`${both} grupo(s) estava(m) nas duas colunas e ficou(aram) só em "Copiar de", para não repostar no mesmo grupo.`, 'err');
+    await refresh();
+    await loadGroups();
+    $('groupsMsg').innerHTML = `<span class="ok-text">✓ ${esc(text)}</span>`;
+  });
+}
+
+let sendersFilled = false;
+async function loadSenders() {
+  const s = await api('/api/senders');
+  if (!sendersFilled) { $('senders').value = s.allowed.join('\n'); sendersFilled = true; }
+  const allowed = new Set(s.allowed);
+  $('recentSenders').innerHTML = s.recent.length ? s.recent.map((x) => {
+    const ids = [x.phone, x.lid].filter(Boolean);
+    const on = ids.some((i) => allowed.has(i));
+    return `<div class="item" style="align-items:center">
+      <div style="flex:1;min-width:0"><b>${esc(x.name || 'sem nome')}</b> <span class="muted">· ${esc(x.phone ? '+' + x.phone : 'número oculto')} · ${x.count} oferta(s) · ${new Date(x.at).toLocaleTimeString('pt-BR')}</span></div>
+      ${on ? '<span class="ok-text">copiando</span>' : `<button class="secondary" style="margin:0" onclick='addSender(${JSON.stringify(ids)})'>copiar só desta pessoa</button>`}</div>`;
+  }).join('') : 'Ninguém ainda: espere chegar uma oferta no grupo.';
+}
+function addSender(ids) {
+  const cur = $('senders').value.split('\n').map((l) => l.trim()).filter(Boolean);
+  $('senders').value = [...new Set([...cur, ...ids])].join('\n');
+  saveSenders();
+}
+function saveSenders(btn) {
+  return busy(btn, 'Salvando...', async () => {
+    const list = $('senders').value.split('\n').map((l) => l.trim()).filter(Boolean);
+    const r = await api('/api/senders', { method: 'POST', body: JSON.stringify({ senders: list }) });
+    $('senders').value = r.allowed.join('\n');
+    const text = r.allowed.length ? `Salvo! Copiando só de ${r.allowed.length} número(s).` : 'Salvo! Copiando de todo mundo nos grupos.';
+    $('sendersMsg').innerHTML = `<span class="ok-text">${esc(text)}</span>`;
+    toast(text);
+    const ignored = list.length - r.allowed.length;
+    if (ignored > 0) toast(`${ignored} linha(s) ignorada(s): número precisa ter DDD (8 dígitos ou mais).`, 'err');
+    loadSenders();
+  });
+}
+
+// ===================== RELATÓRIO =====================
+let reportDays = 14;
+document.querySelectorAll('.seg [data-days]').forEach((b) => (b.onclick = () => {
+  reportDays = Number(b.dataset.days);
+  document.querySelectorAll('.seg [data-days]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  quiet(loadReport)();
+}));
+
+function vbars(el, axisEl, values, labelFor, tipFor, every = 1) {
+  const max = Math.max(1, ...values);
+  el.innerHTML = values.map((v, i) => `<div class="col ${v ? '' : 'zero'}" data-tip="${esc(tipFor(i, v))}"><i style="height:${(v / max) * 100}%"></i></div>`).join('');
+  axisEl.innerHTML = values.map((_, i) => `<span>${i % every === 0 ? esc(labelFor(i)) : ''}</span>`).join('');
+}
+function hbars(el, rows) {
+  if (!rows.length) { el.innerHTML = '<span class="muted">Sem posts no período</span>'; return; }
+  const max = Math.max(...rows.map((r) => r.n));
+  el.innerHTML = rows.slice(0, 8).map((r) => `<div class="hbar" data-tip="${esc(`${r.name}: ${r.n} post(s)`)}">
+    <span class="name" title="${esc(r.name)}">${esc(r.name)}</span><span class="track"><i style="width:${(r.n / max) * 100}%"></i></span><b>${r.n}</b></div>`).join('');
+}
+
+async function loadReport() {
+  const r = await api('/api/report?days=' + reportDays);
+  const t = r.totals;
+  const tile = (label, value, sub = '') => `<div class="stat"><span>${label}</span><b>${value}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
+  $('repTiles').innerHTML = [
+    tile('Posts enviados', t.posts, t.failed ? `${t.failed} falharam` : `nos últimos ${r.days} dias`),
+    tile('Média por dia', String(t.avgPerActiveDay).replace('.', ','), 'nos dias com post'),
+    tile('Com cupom', t.posts ? `${Math.round((t.withCoupon / t.posts) * 100)}%` : '–', `${t.withCoupon} post(s)`),
+    tile('Desconto médio', t.avgDiscount != null ? `${t.avgDiscount}%` : '–', 'quando informado'),
+    tile('Barradas', t.blocked, 'filtros ou produto errado'),
+    tile('Hora com mais posts', t.bestHour != null ? `${t.bestHour}h` : '–'),
+  ].join('');
+
+  const dd = (d) => d.slice(8, 10) + '/' + d.slice(5, 7);
+  vbars($('repDays'), $('repDaysAxis'), r.perDay.map((d) => d.posts), (i) => dd(r.perDay[i].day),
+    (i, v) => `${dd(r.perDay[i].day)}: ${v} post(s)${r.perDay[i].blocked ? ` · ${r.perDay[i].blocked} barrada(s)` : ''}`, r.days > 14 ? 3 : r.days > 7 ? 2 : 1);
+  $('repDaysTable').innerHTML = `<table class="data"><tr><th>Dia</th><th class="n">Posts</th><th class="n">Falharam</th><th class="n">Barradas</th></tr>${
+    r.perDay.slice().reverse().map((d) => `<tr><td>${dd(d.day)}</td><td class="n">${d.posts}</td><td class="n">${d.failed}</td><td class="n">${d.blocked}</td></tr>`).join('')}</table>`;
+  vbars($('repHours'), $('repHoursAxis'), r.byHour, (i) => `${i}h`, (i, v) => `${i}h–${i + 1}h: ${v} post(s)`, 3);
+  hbars($('repSource'), r.bySource);
+  hbars($('repLinks'), r.byLinkType);
+}
+
+// tooltip dos gráficos
+document.addEventListener('mousemove', (e) => {
+  const el = e.target.closest('[data-tip]');
+  const tip = $('tip');
+  if (!el) { tip.hidden = true; return; }
+  tip.textContent = el.dataset.tip;
+  tip.hidden = false;
+  const x = Math.min(e.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
+  tip.style.left = x + 'px';
+  tip.style.top = e.clientY + 16 + 'px';
+});
+
+// ===================== CONFIGURAÇÕES =====================
+function showPostingEstimate(p) {
+  if ($('postingMsg').dataset.saved) return;
+  const perDay = Math.floor(((p.endHour - p.startHour) * 60) / p.intervalMinutes);
+  $('postingMsg').textContent = `Hoje: 1 post a cada ~${p.intervalMinutes} min, das ${p.startHour}h às ${p.endHour}h, até ${Math.min(perDay, p.maxPerDay)} por dia.`;
+}
+function savePosting(btn) {
+  return busy(btn, 'Salvando...', async () => {
+    const body = { intervalMinutes: $('pInterval').value, startHour: $('pStart').value, endHour: $('pEnd').value, maxPerDay: $('pMax').value };
+    const r = await api('/api/posting', { method: 'POST', body: JSON.stringify(body) });
+    const p = r.posting;
+    const perDay = Math.min(Math.floor(((p.endHour - p.startHour) * 60) / p.intervalMinutes), p.maxPerDay);
+    const text = `Salvo! 1 post a cada ~${p.intervalMinutes} min, das ${p.startHour}h às ${p.endHour}h, até ${perDay} por dia.`;
+    $('postingMsg').innerHTML = `<span class="ok-text">✓ ${esc(text)}</span>`;
+    $('postingMsg').dataset.saved = '1';
+    setTimeout(() => delete $('postingMsg').dataset.saved, 8000);
+    toast(text);
+  });
+}
+
+let filtersLoaded = false;
+async function loadFilters() {
+  if (filtersLoaded) return;
+  const f = await api('/api/filters');
+  $('fWords').value = f.blockWords.join('\n');
+  $('fMin').value = f.minPrice || '';
+  $('fMax').value = f.maxPrice || '';
+  $('fDisc').value = f.minDiscount || '';
+  $('fCoupon').checked = !!f.onlyWithCoupon;
+  $('fPriority').value = f.priority;
+  filtersLoaded = true;
+}
+function saveFilters(btn) {
+  return busy(btn, 'Salvando...', async () => {
+    const r = await api('/api/filters', { method: 'POST', body: JSON.stringify({
+      blockWords: $('fWords').value, minPrice: $('fMin').value || 0, maxPrice: $('fMax').value || 0,
+      minDiscount: $('fDisc').value || 0, onlyWithCoupon: $('fCoupon').checked, priority: $('fPriority').value,
+    }) });
+    const f = r.filters;
+    const parts = [
+      f.blockWords.length && `${f.blockWords.length} palavra(s) bloqueada(s)`,
+      f.minPrice && `a partir de ${brl(f.minPrice)}`,
+      f.maxPrice && `até ${brl(f.maxPrice)}`,
+      f.minDiscount && `desconto ≥ ${f.minDiscount}%`,
+      f.onlyWithCoupon && 'só com cupom',
+    ].filter(Boolean);
+    const pr = { recent: 'a mais nova', discount: 'maior desconto', coupon: 'com cupom' }[f.priority];
+    const text = `Salvo! ${parts.length ? parts.join(', ') : 'Sem filtros'}. Sai primeiro: ${pr}.`;
+    $('filtersMsg').innerHTML = `<span class="ok-text">✓ ${esc(text)}</span>`;
+    toast(text);
+  });
+}
+
+function showMl(m) {
+  $('mlStatus').innerHTML = m.ok
+    ? `<span class="ok-text">✅ Identificação de afiliado encontrada.</span>`
+    : `<span class="err-text">${esc(m.error || '')}</span>${m.sampleFinalUrl ? `<br>Link final: ${esc(m.sampleFinalUrl)}` : ''}`;
+}
+function saveMl(btn) {
+  return busy(btn, 'Testando...', async () => {
+    $('mlStatus').textContent = 'Abrindo seu link...';
+    const r = await api('/api/ml-link', { method: 'POST', body: JSON.stringify({ link: $('mlLink').value }) });
+    showMl({ ok: !!r.params, error: r.error, sampleFinalUrl: r.sampleFinalUrl });
+    toast(r.params ? 'Link salvo! Sua identificação de afiliado foi encontrada.' : `Link salvo, mas com problema: ${r.error}`, r.params ? 'ok' : 'err');
+    refresh();
+  });
+}
+
+// ===================== INÍCIO DO PAINEL =====================
+const quiet = (fn) => () => fn().catch(() => {}); // atualização automática: sem aviso se o servidor cair
+let startTab = location.hash.slice(1);
+if (!TABS.includes(startTab)) { try { startTab = localStorage.getItem('gabanna.tab') || 'inicio'; } catch { startTab = 'inicio'; } }
+showTab(startTab);
+quiet(refresh)();
+setInterval(quiet(refresh), 5000);
+setInterval(() => { if (tab === 'grupos') quiet(loadSenders)(); }, 15000);
+</script>
+</body>
+</html>

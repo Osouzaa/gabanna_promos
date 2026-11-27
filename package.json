@@ -1,0 +1,23 @@
+{
+  "name": "gabanna-promo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Busca promoções (Shopee, Mercado Livre, Shein, Amazon) e divulga com link de afiliado em grupos do WhatsApp.",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "ml-teste": "node scripts/ml-teste.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "baileys": "7.0.0-rc14",
+    "express": "^5.3.0",
+    "pino": "^10.4.0",
+    "qrcode": "^1.5.4",
+    "sharp": "^0.33.5"
+  }
+}

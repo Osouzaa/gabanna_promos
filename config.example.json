@@ -1,0 +1,73 @@
+{
+  "timezone": "America/Sao_Paulo",
+  "heartbeatSeconds": 5,
+  "panel": {
+    "port": 3000,
+    "host": "127.0.0.1",
+    "password": ""
+  },
+  "posting": {
+    "groups": [],
+    "intervalMinutes": 20,
+    "startHour": 8,
+    "endHour": 22,
+    "maxPerDay": 40,
+    "delayBetweenGroupsSeconds": [
+      8,
+      20
+    ]
+  },
+  "shopee": {
+    "enabled": false,
+    "appId": "",
+    "secret": "",
+    "keywords": [
+      "fone bluetooth",
+      "air fryer",
+      "smartwatch",
+      "tenis",
+      "kit maquiagem"
+    ],
+    "minDiscount": 30,
+    "minCommissionRate": 0.05,
+    "minSales": 50,
+    "minRating": 4.5,
+    "searchEveryMinutes": 60
+  },
+  "amazon": {
+    "tag": ""
+  },
+  "mercadolivre": {
+    "accountTag": "",
+    "myLink": "",
+    "clientId": "",
+    "clientSecret": "",
+    "redirectUri": "https://localhost:3000/ml/callback"
+  },
+  "clone": {
+    "sourceGroups": [],
+    "sourceSenders": [],
+    "maxAgeHours": 6,
+    "removeLinesWith": [
+      "chat.whatsapp.com",
+      "t.me/",
+      "wa.me/",
+      "instagram.com"
+    ]
+  },
+  "message": {
+    "card": true,
+    "footer": "⚠️ Preço e estoque podem mudar a qualquer momento."
+  },
+  "coupons": {
+    "keepDays": 7
+  },
+  "filters": {
+    "blockWords": [],
+    "minPrice": 0,
+    "maxPrice": 0,
+    "minDiscount": 0,
+    "onlyWithCoupon": false,
+    "priority": "recent"
+  }
+}

@@ -1,0 +1,31 @@
+// Filtros das ofertas automáticas (copiadas de grupos e Shopee). Ofertas que você adiciona
+// à mão no painel não passam pelos filtros. Configuração em config.filters (aba Configurações).
+import { config } from './config.js';
+
+const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const brl = (n) => Number(n).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+export const FILTER_DEFAULTS = { blockWords: [], minPrice: 0, maxPrice: 0, minDiscount: 0, onlyWithCoupon: false, priority: 'recent' };
+
+export function filters() {
+  return { ...FILTER_DEFAULTS, ...(config.filters || {}) };
+}
+
+/**
+ * Confere uma oferta: { title, text, price, discountPct, coupon }.
+ * Retorna null se pode entrar na fila, ou o motivo de ter sido barrada.
+ */
+export function checkFilters(o) {
+  const f = filters();
+  const haystack = ` ${norm(`${o.title || ''} ${o.text || ''}`).replace(/[^a-z0-9]+/g, ' ')} `;
+  for (const w of f.blockWords) {
+    const word = norm(w).replace(/[^a-z0-9]+/g, ' ').trim();
+    if (word && haystack.includes(` ${word} `)) return `Filtro: contém "${w}"`;
+  }
+  if (f.minPrice > 0 && o.price && o.price < f.minPrice) return `Filtro: preço ${brl(o.price)} abaixo do mínimo ${brl(f.minPrice)}`;
+  if (f.maxPrice > 0 && o.price && o.price > f.maxPrice) return `Filtro: preço ${brl(o.price)} acima do máximo ${brl(f.maxPrice)}`;
+  // desconto desconhecido (mensagem sem "De R$") não é barrado
+  if (f.minDiscount > 0 && o.discountPct != null && o.discountPct < f.minDiscount) return `Filtro: desconto ${o.discountPct}% abaixo do mínimo ${f.minDiscount}%`;
+  if (f.onlyWithCoupon && !o.coupon) return 'Filtro: sem cupom';
+  return null;
+}
