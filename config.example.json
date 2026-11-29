@@ -57,6 +57,7 @@
   },
   "message": {
     "card": true,
+    "imageMode": "preview",
     "footer": "⚠️ Preço e estoque podem mudar a qualquer momento."
   },
   "coupons": {

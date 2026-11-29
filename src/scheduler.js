@@ -5,7 +5,7 @@ import { filters } from './filters.js';
 import { generateMeliLink, geradorStatus, gerador } from './sources/mlgerador.js';
 import { ml } from './sources/mercadolivre.js';
 import { collectShopee } from './sources/shopee.js';
-import { wa, sendOffer } from './whatsapp.js';
+import { wa, sendOffer, buildLinkPreview } from './whatsapp.js';
 import { formatOffer } from './format.js';
 import { offerImage, deleteCard } from './card.js';
 
@@ -70,10 +70,14 @@ export async function postNext({ force = false, id = null } = {}) {
 
   const text = formatOffer(offer);
   const { image, card } = await offerImage(offer, config.message.card);
+  // "preview": imagem como prévia do link (não enche a galeria); "photo": manda como foto
+  const preview = config.message.imageMode !== 'photo'
+    ? await buildLinkPreview({ text, link: offer.link, title: offer.title, image })
+    : null;
   let sent = 0;
   for (const [i, jid] of p.groups.entries()) {
     try {
-      await sendOffer(jid, text, image);
+      await sendOffer(jid, text, image, preview);
       sent++;
     } catch (err) {
       console.error(`[post] erro no grupo ${jid}:`, err.message);

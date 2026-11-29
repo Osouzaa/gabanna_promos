@@ -23,7 +23,12 @@ const defaults = JSON.parse(fs.readFileSync(EXAMPLE_FILE, 'utf8'));
 export const config = merge(defaults, JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')));
 
 export function saveConfig() {
-  fs.writeFileSync(CONFIG_FILE, JSON.stringify(config, null, 2));
+  try {
+    fs.writeFileSync(CONFIG_FILE, JSON.stringify(config, null, 2));
+  } catch (err) {
+    // na hospedagem o config.json pode vir somente-leitura (Secret File): segue com o que está em memória
+    console.error('[config] não salvou o config.json:', err.message);
+  }
 }
 
 saveConfig(); // grava as opções novas no config.json do usuário

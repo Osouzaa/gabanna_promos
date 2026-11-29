@@ -1,7 +1,8 @@
 // Conexão com o WhatsApp via Baileys (não oficial). Conecta lendo um QR Code no painel.
 // Use um número dedicado ao robô: envio em massa pode levar a bloqueio.
-import makeWASocket, { DisconnectReason, useMultiFileAuthState, fetchLatestBaileysVersion, Browsers } from 'baileys';
+import makeWASocket, { DisconnectReason, useMultiFileAuthState, fetchLatestBaileysVersion, Browsers, prepareWAMessageMedia } from 'baileys';
 import fs from 'node:fs';
+import sharp from 'sharp';
 import QRCode from 'qrcode';
 import pino from 'pino';
 import { AUTH_DIR } from './paths.js';
@@ -79,7 +80,52 @@ export async function listGroups() {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export async function sendOffer(jid, text, image) {
+/**
+ * Monta a prévia do link com a imagem da oferta (card ou foto do produto).
+ * A imagem aparece grande em cima da mensagem, mas como prévia: não vai para a galeria de quem recebe.
+ * Retorna null se não der (aí o post vai como foto ou texto).
+ */
+export async function buildLinkPreview({ text, link, title, image }) {
+  if (!image) return null;
+  const matched = link && text.includes(link) ? link : text.match(/https?:\/\/\S+/)?.[0];
+  if (!matched) return null;
+  try {
+    let buf;
+    if (/^https?:\/\//.test(image)) {
+      const res = await fetch(image, { signal: AbortSignal.timeout(15000) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      buf = Buffer.from(await res.arrayBuffer());
+    } else {
+      buf = fs.readFileSync(image);
+    }
+    // WhatsApp espera JPEG; webp/png da loja são convertidos
+    const jpeg = await sharp(buf).resize(1080, 1080, { fit: 'inside', withoutEnlargement: true }).flatten({ background: '#fff' }).jpeg({ quality: 85 }).toBuffer();
+    const { imageMessage } = await prepareWAMessageMedia(
+      { image: jpeg },
+      { upload: wa.sock.waUploadToServer, mediaTypeOverride: 'thumbnail-link' },
+    );
+    return {
+      'canonical-url': matched,
+      'matched-text': matched,
+      title: (title || '').slice(0, 120),
+      description: '',
+      jpegThumbnail: imageMessage?.jpegThumbnail ? Buffer.from(imageMessage.jpegThumbnail) : undefined,
+      highQualityThumbnail: imageMessage || undefined,
+    };
+  } catch (err) {
+    console.error('[wpp] não montou a prévia do link:', err.message);
+    return null;
+  }
+}
+
+export async function sendOffer(jid, text, image, linkPreview = null) {
+  if (linkPreview) {
+    try {
+      return await wa.sock.sendMessage(jid, { text, linkPreview });
+    } catch (err) {
+      console.error('[wpp] falhou enviar com prévia do link, tentando como foto:', err.message);
+    }
+  }
   if (image) {
     try {
       return await wa.sock.sendMessage(jid, { image: { url: image }, caption: text });
