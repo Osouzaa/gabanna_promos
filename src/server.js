@@ -47,10 +47,13 @@ function requirePassword(password) {
 }
 
 export function startServer() {
-  const { port, host, password } = config.panel;
+  // Em hospedagens (Render, Railway etc.) a porta vem de PORT e precisa abrir em 0.0.0.0.
+  const port = Number(process.env.PORT) || config.panel.port;
+  const host = process.env.PANEL_HOST || (process.env.PORT ? '0.0.0.0' : config.panel.host);
+  const password = process.env.PANEL_PASSWORD || config.panel.password;
   const local = ['127.0.0.1', 'localhost', '::1'].includes(host);
   if (!local && !password) {
-    throw new Error('panel.host está aberto para a rede: defina panel.password no config.json antes de iniciar.');
+    throw new Error('panel.host está aberto para a rede: defina panel.password no config.json (ou a variável PANEL_PASSWORD) antes de iniciar.');
   }
 
   const app = express();
