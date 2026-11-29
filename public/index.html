@@ -524,10 +524,10 @@
       <h2><span class="ic">⏱️</span>Postagem</h2>
       <p class="muted">Vale a partir do próximo minuto, sem reiniciar. O intervalo varia ±20% sozinho para parecer menos robótico.</p>
       <div class="row row4">
-        <div><label>Intervalo (min)</label><input id="pInterval" type="number" min="5" max="240" inputmode="numeric"></div>
+        <div><label>Intervalo entre posts (segundos)</label><input id="pInterval" type="number" min="20" max="14400" inputmode="numeric"></div>
         <div><label>Começa às (h)</label><input id="pStart" type="number" min="0" max="23" inputmode="numeric"></div>
         <div><label>Termina às (h)</label><input id="pEnd" type="number" min="1" max="24" inputmode="numeric"></div>
-        <div><label>Limite por dia</label><input id="pMax" type="number" min="1" max="300" inputmode="numeric"></div>
+        <div><label>Limite por dia</label><input id="pMax" type="number" min="1" max="1000" inputmode="numeric"></div>
       </div>
       <div class="actions"><button onclick="savePosting(this)">Salvar postagem</button><span id="postingMsg" class="muted"></span></div>
     </section>
@@ -711,7 +711,7 @@ async function refresh() {
   activeGroups = s.posting.groups;
   sourceGroups = s.sourceGroups;
   if (!postingFilled) {
-    $('pInterval').value = s.posting.intervalMinutes; $('pStart').value = s.posting.startHour;
+    $('pInterval').value = Math.round(s.posting.intervalMinutes * 60); $('pStart').value = s.posting.startHour;
     $('pEnd').value = s.posting.endHour; $('pMax').value = s.posting.maxPerDay;
     postingFilled = true;
   }
@@ -1122,18 +1122,24 @@ document.addEventListener('mousemove', (e) => {
 });
 
 // ===================== CONFIGURAÇÕES =====================
+/** "20 s", "1 min", "1 min 30 s" */
+function fmtInterval(min) {
+  const s = Math.round(min * 60);
+  if (s < 60) return `${s} s`;
+  return `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}`;
+}
 function showPostingEstimate(p) {
   if ($('postingMsg').dataset.saved) return;
   const perDay = Math.floor(((p.endHour - p.startHour) * 60) / p.intervalMinutes);
-  $('postingMsg').textContent = `Hoje: 1 post a cada ~${p.intervalMinutes} min, das ${p.startHour}h às ${p.endHour}h, até ${Math.min(perDay, p.maxPerDay)} por dia.`;
+  $('postingMsg').textContent = `Hoje: 1 post a cada ~${fmtInterval(p.intervalMinutes)}, das ${p.startHour}h às ${p.endHour}h, até ${Math.min(perDay, p.maxPerDay)} por dia.`;
 }
 function savePosting(btn) {
   return busy(btn, 'Salvando...', async () => {
-    const body = { intervalMinutes: $('pInterval').value, startHour: $('pStart').value, endHour: $('pEnd').value, maxPerDay: $('pMax').value };
+    const body = { intervalSeconds: $('pInterval').value, startHour: $('pStart').value, endHour: $('pEnd').value, maxPerDay: $('pMax').value };
     const r = await api('/api/posting', { method: 'POST', body: JSON.stringify(body) });
     const p = r.posting;
     const perDay = Math.min(Math.floor(((p.endHour - p.startHour) * 60) / p.intervalMinutes), p.maxPerDay);
-    const text = `Salvo! 1 post a cada ~${p.intervalMinutes} min, das ${p.startHour}h às ${p.endHour}h, até ${perDay} por dia.`;
+    const text = `Salvo! 1 post a cada ~${fmtInterval(p.intervalMinutes)}, das ${p.startHour}h às ${p.endHour}h, até ${perDay} por dia.`;
     $('postingMsg').innerHTML = `<span class="ok-text">✓ ${esc(text)}</span>`;
     $('postingMsg').dataset.saved = '1';
     setTimeout(() => delete $('postingMsg').dataset.saved, 8000);

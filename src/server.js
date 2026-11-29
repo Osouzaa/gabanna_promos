@@ -265,13 +265,13 @@ export function startServer() {
       return Number.isFinite(n) && n >= min && n <= max ? n : null;
     };
     const next = {
-      intervalMinutes: int(b.intervalMinutes, 5, 240),
+      intervalMinutes: (() => { const sec = int(b.intervalSeconds ?? Number(b.intervalMinutes) * 60, 20, 14400); return sec === null ? null : sec / 60; })(),
       startHour: int(b.startHour, 0, 23),
       endHour: int(b.endHour, 1, 24),
-      maxPerDay: int(b.maxPerDay, 1, 300),
+      maxPerDay: int(b.maxPerDay, 1, 1000),
     };
     const bad = Object.entries(next).filter(([, v]) => v === null).map(([k]) => k);
-    if (bad.length) return res.status(400).json({ error: `Valor inválido: ${bad.join(', ')}. Intervalo 5–240 min, horas 0–24, limite 1–300.` });
+    if (bad.length) return res.status(400).json({ error: `Valor inválido: ${bad.join(', ')}. Intervalo 20 s a 4 h, horas 0–24, limite 1–1000.` });
     if (next.endHour <= next.startHour) return res.status(400).json({ error: 'O horário de fim precisa ser depois do início.' });
     Object.assign(config.posting, next);
     saveConfig();

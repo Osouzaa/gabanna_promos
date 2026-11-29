@@ -135,7 +135,7 @@ async function tick() {
 
 let timers = [];
 export function startScheduler() {
-  timers = [setInterval(tick, 60e3), setTimeout(tick, 10e3)];
+  timers = [setInterval(tick, 10e3), setTimeout(tick, 10e3)];
 }
 
 /** Para o loop e espera o post em andamento terminar (até 2 min). */
