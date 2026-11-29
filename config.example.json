@@ -70,5 +70,9 @@
     "minDiscount": 0,
     "onlyWithCoupon": false,
     "priority": "recent"
+  },
+  "alerts": {
+    "enabled": true,
+    "to": ""
   }
 }

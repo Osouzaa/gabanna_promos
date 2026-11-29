@@ -71,6 +71,17 @@ Depois de editar o `config.json`, reinicie com `Ctrl+C` e `npm start`.
 - `timezone`: fuso do horário de postagem (padrão `America/Sao_Paulo`).
 - `panel.host` / `panel.password`: veja "Produção" abaixo.
 - `coupons.keepDays`: por quantos dias um cupom fica na lista sem aparecer de novo.
+- `message.imageMode`: `preview` (padrão) manda a imagem como prévia do link, sem encher a galeria de quem recebe; `photo` manda como foto.
+- `alerts.enabled` / `alerts.to`: avisos no WhatsApp quando algo precisa de atenção (gerador do ML caiu, fila vazia, post falhou, WhatsApp voltou depois de cair). `to` vazio = manda para o próprio número do robô ("Mensagem para você").
+
+## Render (hospedagem com deploy pelo GitHub)
+
+1. Plano **Starter** (o gratuito dorme e apaga o disco) com um **Disk** montado em `/var/data`.
+2. Variáveis de ambiente: `STORAGE_DIR=/var/data` e `PANEL_PASSWORD=<senha forte>`. A porta (`PORT`) o Render já passa.
+3. No primeiro deploy, abra o painel, leia o QR e configure tudo por lá. O gerador do ML se conecta colando o cURL em Configurações → Mercado Livre.
+4. `config.json`, `data/` e `auth/` ficam no disco: sobrevivem a deploys e reinícios.
+
+Sem disco (plano gratuito), dá para usar **Secret Files** `config.json` e `ml-gerador.txt`: o robô copia de `/etc/secrets` ao iniciar. Mudanças feitas no painel se perdem a cada reinício.
 
 ## Produção (VPS 24h)
 

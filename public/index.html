@@ -557,9 +557,11 @@
           <li>No navegador, entre no ML <b>com a conta que deve receber a comissão</b> e abra o Gerador de links do portal de afiliados.</li>
           <li>F12 → aba <b>Rede</b> → marque "Preservar log" → filtro <b>Fetch/XHR</b>.</li>
           <li>Gere um link de qualquer produto. Clique com o botão direito na linha <b>createLink</b> → Copiar → <b>Copiar como cURL (bash)</b>.</li>
-          <li>Cole no arquivo <code>data/ml-gerador.txt</code> da pasta do robô e salve. Ele recarrega sozinho.</li>
+          <li>Cole aqui embaixo e clique em <b>Conectar gerador</b>.</li>
         </ol>
-        <p>⚠️ Esse arquivo tem o login da conta. Não envie para ninguém.</p>
+        <textarea id="geradorCurl" rows="5" placeholder="curl 'https://.../linkbuilder/createLink' -H ..." style="width:100%;margin-top:8px;font-family:monospace;font-size:12px"></textarea>
+        <div class="actions"><button onclick="saveGerador(this)">Conectar gerador</button></div>
+        <p>⚠️ Esse texto tem o login da conta. Não envie para ninguém. Ele fica salvo só no servidor do robô.</p>
       </details>
       <details class="muted" style="margin-top:8px">
         <summary style="cursor:pointer">Link padrão (usado quando o gerador falha)</summary>
@@ -665,9 +667,25 @@ let sourceGroups = [];
 let mlFilled = false;
 let postingFilled = false;
 
+async function saveGerador(btn) {
+  const curl = $('geradorCurl').value.trim();
+  if (!curl) return toast('Cole o cURL do createLink primeiro', 'err');
+  btn.disabled = true;
+  try {
+    const r = await api('/api/ml-gerador', { method: 'POST', body: JSON.stringify({ curl }) });
+    $('geradorCurl').value = '';
+    toast(`Gerador conectado: conta ${r.gerador.account || '?'}, etiqueta ${r.gerador.tag}`);
+    await refresh();
+  } catch (err) {
+    toast(err.message, 'err', 7000);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 function geradorHtml(g, waiting) {
   return !g.configured
-    ? `<span class="pill">não conectado</span><div class="muted" style="margin-top:6px">${esc(g.error || '')}. Veja "Como conectar" em Configurações.</div>`
+    ? `<span class="pill">não conectado</span><div class="muted" style="margin-top:6px">${esc(g.error || '')}. Abra "Como conectar ou reconectar o gerador" em Configurações e cole o cURL.</div>`
     : `<span class="pill ${g.ok ? 'ok' : ''}">${g.ok ? 'gerador conectado' : 'sessão expirou'}</span>
        <div style="margin-top:6px">Conta: <b>${esc(g.account || '?')}</b> · etiqueta <b>${esc(g.tag)}</b></div>
        <div class="muted">${g.generated} link(s) oficial(is) gerado(s) desde que ligou${g.lastAt ? ` · último às ${new Date(g.lastAt).toLocaleTimeString('pt-BR')}` : ''}</div>

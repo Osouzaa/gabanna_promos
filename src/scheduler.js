@@ -5,7 +5,7 @@ import { filters } from './filters.js';
 import { generateMeliLink, geradorStatus, gerador } from './sources/mlgerador.js';
 import { ml } from './sources/mercadolivre.js';
 import { collectShopee } from './sources/shopee.js';
-import { wa, sendOffer, buildLinkPreview } from './whatsapp.js';
+import { wa, sendOffer, buildLinkPreview, notifyOwner } from './whatsapp.js';
 import { formatOffer } from './format.js';
 import { offerImage, deleteCard } from './card.js';
 
@@ -33,7 +33,10 @@ const isMeliLa = (url) => /^https?:\/\/meli\.la\//i.test(url || '');
  */
 export async function ensureMeliLink(offer) {
   if (offer.store !== 'Mercado Livre' || isMeliLa(offer.link)) return offer;
-  if (!geradorStatus().configured) return fallbackLink(offer);
+  if (!geradorStatus().configured) {
+    notifyOwner('gerador', '⚠️ O gerador de links do Mercado Livre não está conectado: as ofertas do ML estão saindo com o link padrão (sem "Indicado por").\n\nAbra o painel → Configurações → Mercado Livre e cole o cURL do createLink.');
+    return fallbackLink(offer);
+  }
   try {
     const g = await generateMeliLink(offer.link);
     const text = offer.text ? offer.text.split(offer.link).join(g.short) : offer.text;
@@ -41,6 +44,7 @@ export async function ensureMeliLink(offer) {
   } catch (err) {
     gerador.fallbacks = (gerador.fallbacks || 0) + 1;
     console.error(`[gerador] falhou em "${offer.title.slice(0, 40)}": ${err.message}. Postando com o link padrão.`);
+    notifyOwner('gerador', `⚠️ O gerador de links do Mercado Livre falhou: ${err.message}.\n\nAs ofertas do ML estão saindo com o link padrão. Se a sessão expirou, abra o painel → Configurações → Mercado Livre e cole o cURL do createLink de novo.`);
     return fallbackLink(offer, err.message);
   }
 }
@@ -89,6 +93,7 @@ export async function postNext({ force = false, id = null } = {}) {
   }
   deleteCard(card);
   markPosted(offer, sent > 0 ? 'ok' : 'erro');
+  if (!sent) notifyOwner('post-erro', `❌ Não consegui postar "${offer.title.slice(0, 80)}" em nenhum dos ${p.groups.length} grupo(s). Veja os logs do robô.`, { everyMs: 3600e3 });
   lastPost = Date.now();
   schedulerState.lastPost = lastPost;
   console.log(`[post] "${offer.title.slice(0, 50)}" enviado para ${sent}/${p.groups.length} grupos`);
@@ -115,7 +120,10 @@ async function tick() {
     // intervalo com variação de ±20% para parecer menos robótico
     const interval = config.posting.intervalMinutes * 60e3 * rand(0.8, 1.2);
     if (inWindow() && Date.now() - lastPost >= interval) {
-      await postNext();
+      const r = await postNext();
+      if (r.reason === 'Fila vazia' && wa.status === 'conectado') {
+        notifyOwner('fila-vazia', '📭 A fila de ofertas está vazia: nada para postar agora. Confira se os grupos de origem estão mandando ofertas ou adicione uma pelo painel.');
+      }
     }
   } catch (err) {
     schedulerState.lastError = err.message;

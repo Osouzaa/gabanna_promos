@@ -1,8 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT } from './paths.js';
+import { ROOT, CONFIG_FILE } from './paths.js';
 
-const CONFIG_FILE = path.join(ROOT, 'config.json');
 const EXAMPLE_FILE = path.join(ROOT, 'config.example.json');
 
 if (!fs.existsSync(CONFIG_FILE)) {

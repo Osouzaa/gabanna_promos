@@ -27,7 +27,7 @@ import { postNext, schedulerState } from './scheduler.js';
 import { formatOffer } from './format.js';
 import { cloneStats, MEDIA_DIR, recentSenders } from './clone.js';
 import { cardData, renderCard, deleteCard } from './card.js';
-import { geradorStatus, generateMeliLink } from './sources/mlgerador.js';
+import { geradorStatus, generateMeliLink, saveGeradorCurl } from './sources/mlgerador.js';
 import { heartbeat } from './heartbeat.js';
 import { ml, learnMyParams, toMyMlLink } from './sources/mercadolivre.js';
 
@@ -124,6 +124,16 @@ export function startServer() {
   });
 
   // Testa a conversão de um link de outro afiliado para o seu.
+  // cURL do gerador colado no painel (o login fica só no arquivo do servidor, nunca volta para a página)
+  app.post('/api/ml-gerador', (req, res) => {
+    try {
+      const g = saveGeradorCurl(req.body.curl);
+      res.json({ ok: true, gerador: g });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
   app.post('/api/ml-test', async (req, res) => {
     try {
       const r = await toMyMlLink(String(req.body.url || ''));

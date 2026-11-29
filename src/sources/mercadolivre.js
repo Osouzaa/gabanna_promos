@@ -69,7 +69,8 @@ export async function resolveUrl(url) {
 
 const decodeHtml = (s) =>
   s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
-const norm = (s) => decodeHtml(s).toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, ' ').trim();
+// tira acentos ANTES de separar as palavras ("lençol" → "lencol", não "lenc ol")
+const norm = (s) => decodeHtml(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 
 function metaContent(html, prop) {
   const m = html.match(new RegExp(`<meta[^>]+(?:property|name)=["']${prop}["'][^>]*content=["']([^"']*)["']`, 'i'));
@@ -104,6 +105,8 @@ export function titleScore(hint, other) {
  */
 export function productMatches(hint, productText) {
   if (!hint || !productText) return true; // sem como conferir
+  // o nome do produto aparece quase todo na mensagem (mesmo que a 1ª linha seja só a chamada)
+  if (tokens(productText).length >= 2 && titleScore(productText, hint) >= 0.5) return true;
   // números de PREÇO não são modelo: "64 CONTO", "R$ 64", "por 64 reais", "64,90"
   const cleanHint = String(hint)
     .replace(/R\$\s*[\d.,]+/gi, ' ')
@@ -278,6 +281,8 @@ export async function toMyMlLink(url, { hint = '' } = {}) {
   for (const [k, v] of ml.params || []) clean.searchParams.set(k, v);
   // título/foto/preço da vitrine, quando veio de uma (servem para o card)
   const productText = slugText(final); // o produto escolhido, pelo nome no endereço
-  const mismatch = !productMatches(hint, productText);
+  // só confere quando o produto foi escolhido numa vitrine (meli.la de outro afiliado);
+  // link direto de produto já é o produto certo
+  const mismatch = !!featured && !productMatches(hint, productText);
   return { link: clean.toString(), itemId, title: featured?.title || null, image: featured?.image || null, price: featured?.price || null, mismatch, productText };
 }

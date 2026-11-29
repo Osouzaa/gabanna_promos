@@ -79,14 +79,18 @@ function getText(content) {
   return content?.conversation || content?.extendedTextMessage?.text || content?.imageMessage?.caption || content?.videoMessage?.caption || '';
 }
 
-/** Título da oferta na mensagem: 1ª linha que não é link, preço nem cupom. */
+/**
+ * Descrição do produto na mensagem: as linhas que não são link, preço nem cupom.
+ * Usa várias linhas porque a 1ª costuma ser só a chamada ("ELE SEPARA ÁGUA SUJA!") e o
+ * nome do produto vem depois.
+ */
 function messageTitle(text) {
-  return (
-    text
-      .split('\n')
-      .map((l) => l.replace(/[*_~]/g, '').trim())
-      .find((l) => l && !/https?:\/\//.test(l) && !/R\$\s*\d/.test(l) && !/cupo[mn]/i.test(l) && !/^(loja|link|compre)\b/i.test(l)) || ''
-  );
+  return text
+    .split('\n')
+    .map((l) => l.replace(/[*_~]/g, '').trim())
+    .filter((l) => l && !/https?:\/\//.test(l) && !/R\$\s*\d|\d+,\d{2}/.test(l) && !/cupo[mn]/i.test(l) && !/^(loja|link|compre)\b/i.test(l))
+    .slice(0, 4)
+    .join(' ');
 }
 
 /**

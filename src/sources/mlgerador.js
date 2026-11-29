@@ -47,7 +47,7 @@ export function parseCurl(text) {
 function load() {
   if (!fs.existsSync(FILE)) {
     req = null;
-    Object.assign(gerador, { ok: false, tag: null, error: 'Falta capturar o gerador (data/ml-gerador.txt)', fileTime: null });
+    Object.assign(gerador, { ok: false, tag: null, error: 'Gerador ainda não conectado', fileTime: null });
     return;
   }
   const mtime = fs.statSync(FILE).mtimeMs;
@@ -146,4 +146,19 @@ export function generateMeliLink(productUrl) {
 export function geradorStatus() {
   load();
   return { ...gerador, configured: !!req };
+}
+
+/**
+ * Salva o "Copiar como cURL (bash)" colado no painel. Confere antes de gravar para não
+ * trocar uma sessão boa por um texto errado. Retorna o status novo ou lança erro.
+ */
+export function saveGeradorCurl(text) {
+  const p = parseCurl(String(text || ''));
+  if (!p.url?.includes('/linkbuilder/createLink')) throw new Error('Não é o pedido "createLink". Copie a linha createLink como cURL (bash).');
+  if (!p.cookie) throw new Error('O cURL veio sem o cookie de login. Use "Copiar como cURL (bash)", não "cmd".');
+  if (!p.tag) throw new Error('Não achei a etiqueta no pedido. Gere um link no portal e copie de novo.');
+  fs.writeFileSync(FILE, String(text).trim() + '\n', { mode: 0o600 });
+  gerador.fileTime = null; // força reler
+  Object.assign(gerador, { error: null, fallbacks: 0 });
+  return geradorStatus();
 }

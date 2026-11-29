@@ -6,10 +6,38 @@ import sharp from 'sharp';
 import QRCode from 'qrcode';
 import pino from 'pino';
 import { AUTH_DIR } from './paths.js';
+import { config } from './config.js';
 
 export const wa = { sock: null, status: 'desconectado', qr: null, me: null };
 
 let messageHandler = null;
+let disconnectedAt = null;
+
+// ---- Avisos para o dono ---------------------------------------------------------------
+// Manda uma mensagem para alerts.to (ou para o próprio número do robô, "Mensagem para você")
+// quando algo precisa de atenção. Cada tipo de aviso repete no máximo a cada `everyMs`.
+const lastAlert = new Map();
+function ownerJid() {
+  const to = String(config.alerts?.to || '').replace(/\D/g, '');
+  if (to) return `${to.startsWith('55') || to.length > 11 ? to : `55${to}`}@s.whatsapp.net`;
+  const me = wa.sock?.user?.id;
+  return me ? `${me.split(':')[0].split('@')[0]}@s.whatsapp.net` : null;
+}
+
+export async function notifyOwner(key, text, { everyMs = 6 * 3600e3 } = {}) {
+  if (config.alerts?.enabled === false) return;
+  const last = lastAlert.get(key);
+  if (last && everyMs && Date.now() - last < everyMs) return;
+  const jid = ownerJid();
+  if (wa.status !== 'conectado' || !jid) return;
+  lastAlert.set(key, Date.now());
+  try {
+    await wa.sock.sendMessage(jid, { text: `🤖 *Gabanna Promos*\n\n${text}` });
+    console.log(`[aviso] ${key}`);
+  } catch (err) {
+    console.error('[aviso] não enviou:', err.message);
+  }
+}
 /** Função chamada a cada mensagem nova recebida: (sock, msg) => Promise */
 export function onMessage(fn) {
   messageHandler = fn;
@@ -52,10 +80,14 @@ export async function connectWhatsApp() {
       wa.qr = null;
       wa.me = sock.user?.id;
       console.log('[wpp] conectado como', wa.me);
+      const offMin = disconnectedAt ? Math.round((Date.now() - disconnectedAt) / 60000) : 0;
+      disconnectedAt = null;
+      if (offMin >= 5) notifyOwner('wpp-volta', `✅ WhatsApp do robô voltou depois de ${offMin} min desconectado. Nesse tempo nada foi postado nem copiado.`, { everyMs: 0 });
     }
     if (connection === 'close') {
       const code = lastDisconnect?.error?.output?.statusCode;
       wa.status = 'desconectado';
+      disconnectedAt ??= Date.now();
       if (code === DisconnectReason.loggedOut) {
         console.log('[wpp] Sessão encerrada. Limpando login antigo e gerando QR Code novo...');
         fs.rmSync(AUTH_DIR, { recursive: true, force: true });
