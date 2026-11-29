@@ -13,7 +13,26 @@ import { detectStore, convertOtherStore } from './sources/manual.js';
 export const MEDIA_DIR = path.join(DATA_DIR, 'media');
 fs.mkdirSync(MEDIA_DIR, { recursive: true });
 
-export const cloneStats = { read: 0, queued: 0, skipped: 0, last: null };
+export const cloneStats = { read: 0, queued: 0, skipped: 0, last: null, ignored: [] };
+
+/** Guarda as últimas ofertas ignoradas (e o motivo) para aparecerem no painel. */
+function ignore(reason, { text = '', url = '', group = '' } = {}) {
+  cloneStats.skipped++;
+  const title = text.split('\n').map((l) => l.replace(/[*_~]/g, '').trim()).find((l) => l && !/https?:\/\//.test(l)) || url;
+  cloneStats.ignored.unshift({ title: title.slice(0, 120), reason, url, group, at: Date.now() });
+  cloneStats.ignored.length = Math.min(cloneStats.ignored.length, 30);
+  console.log(`[clone] ignorada: "${title.slice(0, 50)}" (${reason})`);
+}
+
+/** Por que um link não virou seu. */
+function whyNotConverted(url) {
+  if (isMlUrl(url)) return 'Não achei o produto do Mercado Livre nesse link';
+  const store = detectStore(url);
+  if (store === 'Shopee') return config.shopee.appId ? 'Falhou converter o link da Shopee' : 'Link da Shopee: falta configurar sua conta de afiliado Shopee';
+  if (store === 'Amazon') return config.amazon.tag ? 'Falhou converter o link da Amazon' : 'Link da Amazon: falta configurar sua tag de afiliado Amazon';
+  if (store === 'Shein') return 'Link da Shein: o robô ainda não converte Shein';
+  return `Loja não suportada (${(() => { try { return new URL(url).hostname; } catch { return url; } })()})`;
+}
 
 const URL_RE = /https?:\/\/[^\s<>"']+/gi;
 // tira pontuação/markdown do WhatsApp que gruda no fim do link: *link* _link_ (link).
@@ -201,12 +220,11 @@ export async function handleMessage(sock, msg) {
     }
   }
   if (!first) {
-    cloneStats.skipped++;
-    return; // nenhum link virou seu → não posta
+    // nenhum link virou seu → não posta
+    return ignore(whyNotConverted(urls[0]), { text, url: urls[0], group: jid });
   }
   if (wasSeenRecently(first.key)) {
-    cloneStats.skipped++;
-    return;
+    return ignore('Repetida: esse produto já foi postado ou copiado nos últimos 7 dias', { text, url: first.sourceUrl, group: jid });
   }
 
   // Remove linhas com convite de grupo, redes sociais e links que não viraram seus
@@ -277,6 +295,6 @@ export async function handleMessage(sock, msg) {
     cloneStats.last = { title, at: Date.now() };
     console.log(`[clone] na fila: ${title.slice(0, 60)}`);
   } else {
-    cloneStats.skipped++;
+    ignore('Repetida: esse produto já está na fila', { text: newText, url: first.sourceUrl, group: jid });
   }
 }

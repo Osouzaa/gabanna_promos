@@ -419,6 +419,11 @@
       <div id="blocked" class="muted scroll">Nenhuma</div>
     </section>
     <section class="card">
+      <h2><span class="ic">🙈</span>Ignoradas recentemente</h2>
+      <p class="muted">Ofertas que chegaram nos grupos de <b>Copiar de</b> mas não entraram na fila, e o motivo (desde que o robô ligou).</p>
+      <div id="ignored" class="muted scroll">Nenhuma</div>
+    </section>
+    <section class="card">
       <h2><span class="ic">✅</span>Últimos postados</h2>
       <div id="history" class="muted scroll">Nada ainda</div>
     </section>
@@ -716,6 +721,11 @@ async function refresh() {
     ? `<span class="err-text">⚠️ ${s.clone.mismatch} oferta(s) barrada(s) porque o link abria outro produto.</span>
        Última às ${new Date(mm.at).toLocaleTimeString('pt-BR')}: "<b>${esc(mm.title)}</b>" abria "${esc(mm.product)}". Veja em <a href="#fila">Fila → Barradas</a>.`
     : '';
+  const ign = s.clone.ignored || [];
+  $('ignored').innerHTML = ign.length
+    ? ign.map((i) => `<div style="padding:8px 0;border-bottom:1px solid rgba(0,0,0,.06)"><b>${esc(i.title)}</b><br>
+        <span class="err-text">${esc(i.reason)}</span> · <span class="muted">${new Date(i.at).toLocaleTimeString('pt-BR')}</span></div>`).join('')
+    : 'Nenhuma';
   if (!mlFilled) { $('mlLink').value = s.ml.myLink || ''; mlFilled = true; }
   showMl(s.ml);
   $('geradorStatus').innerHTML = geradorHtml(s.gerador);
