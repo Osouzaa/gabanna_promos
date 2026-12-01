@@ -59,18 +59,32 @@ const backoff = (n) => Math.min(5000 * 2 ** (n - 1), 120e3);
 
 /**
  * Versão do WhatsApp Web que o robô informa. Versão velha é recusada (erro 405) e o QR não
- * aparece: pergunta primeiro ao próprio WhatsApp; a lista do Baileys atrasa e é só reserva.
+ * aparece. Ordem: variável WA_VERSION (ex.: "2.3000.123") → o próprio WhatsApp Web → a mais
+ * nova entre a lista do Baileys (que atrasa) e KNOWN_VERSION.
  */
+const KNOWN_VERSION = [2, 3000, 1056670190]; // aceita pelo WhatsApp em 01/12/2026
+let versionInfo = ''; // versão e origem da última tentativa (log e painel)
+
 async function waVersion() {
-  if (versionCache && Date.now() - versionCache.at < 3600e3) return versionCache.version;
-  for (const fetchVersion of [fetchLatestWaWebVersion, fetchLatestBaileysVersion]) {
-    const r = await within(fetchVersion(), 10e3);
-    if (r?.isLatest) {
-      versionCache = { version: r.version, at: Date.now() };
-      return r.version;
-    }
+  const use = (version, source) => {
+    const info = `${version.join('.')} (${source})`;
+    if (info !== versionInfo) console.log(`[wpp] versão do WhatsApp: ${info}`);
+    versionInfo = info;
+    return version;
+  };
+  const forced = String(process.env.WA_VERSION || '').trim();
+  if (/^d+.d+.d+$/.test(forced)) return use(forced.split('.').map(Number), 'variável WA_VERSION');
+  if (versionCache && Date.now() - versionCache.at < 3600e3) return use(versionCache.version, 'WhatsApp Web');
+
+  const web = await within(fetchLatestWaWebVersion(), 10e3);
+  if (web?.isLatest) {
+    versionCache = { version: web.version, at: Date.now() };
+    return use(web.version, 'WhatsApp Web');
   }
-  return versionCache?.version; // sem versão, o Baileys usa a dele
+  console.log(`[wpp] não consegui a versão no WhatsApp Web: ${web?.error?.message || 'sem resposta'}`);
+  const lib = await within(fetchLatestBaileysVersion(), 10e3);
+  if (lib?.isLatest && lib.version[2] > KNOWN_VERSION[2]) return use(lib.version, 'lista do Baileys');
+  return use(KNOWN_VERSION, 'reserva do robô');
 }
 
 /** Fecha o socket atual sem apagar a sessão. */
@@ -127,7 +141,7 @@ function handleClose(code, paired) {
   }
   if (code === 405) {
     versionCache = null; // busca a versão de novo na próxima tentativa
-    note('O WhatsApp recusou a conexão (erro 405, versão do robô). Tentando de novo');
+    note(`O WhatsApp recusou a conexão (erro 405) com a versão ${versionInfo}. Tentando de novo`);
     return retryIn(backoff(++fails.network));
   }
   // ainda sem login: o QR venceu ou a conexão caiu; gera outro em seguida
@@ -153,7 +167,7 @@ export async function connectWhatsApp() {
     if (mine !== generation) return; // outra tentativa começou enquanto esta preparava
 
     const sock = makeWASocket({
-      ...(version ? { version } : {}),
+      version,
       auth: state,
       logger: pino({ level: 'silent' }),
       browser: Browsers.windows('Gabanna PROMO'),
