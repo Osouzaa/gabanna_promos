@@ -1,6 +1,6 @@
 // Conexão com o WhatsApp via Baileys (não oficial). Conecta lendo um QR Code no painel.
 // Use um número dedicado ao robô: envio em massa pode levar a bloqueio.
-import makeWASocket, { DisconnectReason, useMultiFileAuthState, fetchLatestBaileysVersion, Browsers, prepareWAMessageMedia } from 'baileys';
+import makeWASocket, { DisconnectReason, useMultiFileAuthState, fetchLatestWaWebVersion, fetchLatestBaileysVersion, Browsers, prepareWAMessageMedia } from 'baileys';
 import fs from 'node:fs';
 import sharp from 'sharp';
 import QRCode from 'qrcode';
@@ -57,11 +57,20 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const within = (promise, ms) => Promise.race([promise, sleep(ms)]);
 const backoff = (n) => Math.min(5000 * 2 ** (n - 1), 120e3);
 
+/**
+ * Versão do WhatsApp Web que o robô informa. Versão velha é recusada (erro 405) e o QR não
+ * aparece: pergunta primeiro ao próprio WhatsApp; a lista do Baileys atrasa e é só reserva.
+ */
 async function waVersion() {
   if (versionCache && Date.now() - versionCache.at < 3600e3) return versionCache.version;
-  const r = await within(fetchLatestBaileysVersion(), 10e3);
-  if (r?.isLatest) versionCache = { version: r.version, at: Date.now() };
-  return r?.version || versionCache?.version; // sem versão, o Baileys usa a dele
+  for (const fetchVersion of [fetchLatestWaWebVersion, fetchLatestBaileysVersion]) {
+    const r = await within(fetchVersion(), 10e3);
+    if (r?.isLatest) {
+      versionCache = { version: r.version, at: Date.now() };
+      return r.version;
+    }
+  }
+  return versionCache?.version; // sem versão, o Baileys usa a dele
 }
 
 /** Fecha o socket atual sem apagar a sessão. */
@@ -116,9 +125,14 @@ function handleClose(code, paired) {
     note('Outro robô abriu esta mesma sessão. Nova tentativa em 10 min');
     return retryIn(600e3);
   }
+  if (code === 405) {
+    versionCache = null; // busca a versão de novo na próxima tentativa
+    note('O WhatsApp recusou a conexão (erro 405, versão do robô). Tentando de novo');
+    return retryIn(backoff(++fails.network));
+  }
   // ainda sem login: o QR venceu ou a conexão caiu; gera outro em seguida
   if (!paired) {
-    note('Gerando um QR Code novo');
+    note(`Ainda sem QR Code lido (código ${code ?? '?'}). Gerando outro`);
     return retryIn(3000);
   }
   if (code === DisconnectReason.badSession && ++fails.badSession >= 3) {
