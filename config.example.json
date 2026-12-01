@@ -8,6 +8,8 @@
   },
   "posting": {
     "groups": [],
+    "instant": true,
+    "instantIntervalSeconds": 40,
     "intervalMinutes": 20,
     "startHour": 8,
     "endHour": 22,
@@ -48,6 +50,7 @@
     "sourceGroups": [],
     "sourceSenders": [],
     "maxAgeHours": 6,
+    "couponMaxAgeHours": 3,
     "removeLinesWith": [
       "chat.whatsapp.com",
       "t.me/",

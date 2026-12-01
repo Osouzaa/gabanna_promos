@@ -1,5 +1,5 @@
 import { config } from './config.js';
-import { connectWhatsApp, onMessage, wa } from './whatsapp.js';
+import { connectWhatsApp, stopWhatsApp, onMessage, wa } from './whatsapp.js';
 import { startScheduler, stopScheduler } from './scheduler.js';
 import { startServer } from './server.js';
 import { handleMessage, MEDIA_DIR } from './clone.js';
@@ -31,7 +31,7 @@ async function shutdown(signal) {
   stopKeepAlive();
   await stopScheduler();
   save();
-  wa.sock?.end(undefined);
+  stopWhatsApp();
   server.closeAllConnections();
   await new Promise((r) => server.close(r));
   clearTimeout(force);

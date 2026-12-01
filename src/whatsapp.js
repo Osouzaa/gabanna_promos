@@ -8,7 +8,7 @@ import pino from 'pino';
 import { AUTH_DIR } from './paths.js';
 import { config } from './config.js';
 
-export const wa = { sock: null, status: 'desconectado', qr: null, me: null };
+export const wa = { sock: null, status: 'desconectado', qr: null, me: null, lastDisconnect: null, nextRetryAt: null };
 
 let messageHandler = null;
 let disconnectedAt = null;
@@ -43,65 +43,203 @@ export function onMessage(fn) {
   messageHandler = fn;
 }
 
+// ---- Conexão -----------------------------------------------------------------------------
+// Cada tentativa tem um número (`generation`): eventos de sockets antigos são ignorados, para
+// nunca existirem dois robôs na mesma sessão (um derruba o outro).
+let generation = 0;
+let retryTimer = null;
+let resetting = null;
+let versionCache = null;
+const fails = { network: 0, badSession: 0, replaced: 0 };
+const clearFails = () => Object.assign(fails, { network: 0, badSession: 0, replaced: 0 });
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const within = (promise, ms) => Promise.race([promise, sleep(ms)]);
+const backoff = (n) => Math.min(5000 * 2 ** (n - 1), 120e3);
+
+async function waVersion() {
+  if (versionCache && Date.now() - versionCache.at < 3600e3) return versionCache.version;
+  const r = await within(fetchLatestBaileysVersion(), 10e3);
+  if (r?.isLatest) versionCache = { version: r.version, at: Date.now() };
+  return r?.version || versionCache?.version; // sem versão, o Baileys usa a dele
+}
+
+/** Fecha o socket atual sem apagar a sessão. */
+function endSocket() {
+  try {
+    Promise.resolve(wa.sock?.end(undefined)).catch(() => {});
+  } catch {}
+}
+
+/** Invalida a tentativa atual: cancela a reconexão agendada e fecha o socket. */
+function abandon() {
+  generation++;
+  clearTimeout(retryTimer);
+  wa.nextRetryAt = null;
+  wa.qr = null;
+  endSocket();
+}
+
+function retryIn(ms) {
+  clearTimeout(retryTimer);
+  wa.nextRetryAt = Date.now() + ms;
+  retryTimer = setTimeout(connectWhatsApp, ms);
+}
+
+function wipeSession() {
+  try {
+    fs.rmSync(AUTH_DIR, { recursive: true, force: true, maxRetries: 3 });
+  } catch (err) {
+    console.error('[wpp] não apagou a sessão antiga:', err.message);
+  }
+  wa.me = null;
+}
+
+/** Decide o que fazer quando a conexão fecha. `paired` = já existe um aparelho conectado salvo. */
+function handleClose(code, paired) {
+  const note = (reason) => {
+    wa.lastDisconnect = { code: code ?? null, reason, at: Date.now() };
+    console.log(`[wpp] ${reason} (código ${code ?? '?'})`);
+  };
+  // logo depois de ler o QR o WhatsApp sempre pede para reabrir a conexão
+  if (code === DisconnectReason.restartRequired) return retryIn(1000);
+  if (code === DisconnectReason.loggedOut || code === DisconnectReason.multideviceMismatch) {
+    note('O aparelho foi desconectado. Gerando um QR Code novo');
+    wipeSession();
+    return retryIn(2000);
+  }
+  if (code === DisconnectReason.forbidden) {
+    return note('O WhatsApp recusou este número (possível bloqueio). Confira no celular antes de tentar de novo');
+  }
+  if (code === DisconnectReason.connectionReplaced) {
+    if (++fails.replaced > 3) return note('A sessão está aberta em outro lugar. Feche o outro robô e clique em Reconectar');
+    note('Outro robô abriu esta mesma sessão. Nova tentativa em 10 min');
+    return retryIn(600e3);
+  }
+  // ainda sem login: o QR venceu ou a conexão caiu; gera outro em seguida
+  if (!paired) {
+    note('Gerando um QR Code novo');
+    return retryIn(3000);
+  }
+  if (code === DisconnectReason.badSession && ++fails.badSession >= 3) {
+    return note('A sessão salva parece inválida. Clique em "Desconectar e gerar QR novo"');
+  }
+  note('A conexão caiu. Reconectando');
+  return retryIn(backoff(++fails.network));
+}
+
+/** Abre a conexão. Nunca lança erro: se falhar, agenda outra tentativa. */
 export async function connectWhatsApp() {
-  const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
-  const { version } = await fetchLatestBaileysVersion();
-
-  const sock = makeWASocket({
-    version,
-    auth: state,
-    logger: pino({ level: 'silent' }),
-    browser: Browsers.windows('Gabanna PROMO'),
-    markOnlineOnConnect: false,
-    syncFullHistory: false,
-  });
-  wa.sock = sock;
+  abandon();
+  const mine = generation;
   wa.status = 'conectando';
+  try {
+    const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
+    const version = await waVersion();
+    if (mine !== generation) return; // outra tentativa começou enquanto esta preparava
 
-  sock.ev.on('creds.update', saveCreds);
-  sock.ev.on('messages.upsert', async ({ messages, type }) => {
-    if (type !== 'notify' || !messageHandler) return;
-    for (const msg of messages) {
+    const sock = makeWASocket({
+      ...(version ? { version } : {}),
+      auth: state,
+      logger: pino({ level: 'silent' }),
+      browser: Browsers.windows('Gabanna PROMO'),
+      markOnlineOnConnect: false,
+      syncFullHistory: false,
+    });
+    wa.sock = sock;
+
+    sock.ev.on('creds.update', async () => {
+      if (mine !== generation) return; // não regrava uma sessão que acabou de ser apagada
       try {
-        await messageHandler(sock, msg);
+        await saveCreds();
       } catch (err) {
-        console.error('[wpp] erro processando mensagem:', err.message);
+        console.error('[wpp] não salvou a sessão:', err.message);
       }
+    });
+    sock.ev.on('messages.upsert', async ({ messages, type }) => {
+      if (mine !== generation || type !== 'notify' || !messageHandler) return;
+      for (const msg of messages) {
+        try {
+          await messageHandler(sock, msg);
+        } catch (err) {
+          console.error('[wpp] erro processando mensagem:', err.message);
+        }
+      }
+    });
+    sock.ev.on('connection.update', async ({ connection, lastDisconnect, qr }) => {
+      if (mine !== generation) return;
+      if (qr) {
+        const dataUrl = await QRCode.toDataURL(qr);
+        if (mine !== generation || wa.status === 'desconectado') return;
+        wa.qr = dataUrl;
+        wa.status = 'aguardando QR';
+        console.log('[wpp] Abra o painel → Configurações e leia o QR Code com o WhatsApp do robô.');
+      }
+      if (connection === 'open') {
+        wa.status = 'conectado';
+        wa.qr = null;
+        wa.me = sock.user?.id;
+        wa.lastDisconnect = null;
+        wa.nextRetryAt = null;
+        clearFails();
+        console.log('[wpp] conectado como', wa.me);
+        const offMin = disconnectedAt ? Math.round((Date.now() - disconnectedAt) / 60000) : 0;
+        disconnectedAt = null;
+        if (offMin >= 5) notifyOwner('wpp-volta', `✅ WhatsApp do robô voltou depois de ${offMin} min desconectado. Nesse tempo nada foi postado nem copiado.`, { everyMs: 0 });
+      }
+      if (connection === 'close') {
+        wa.status = 'desconectado';
+        wa.qr = null;
+        disconnectedAt ??= Date.now();
+        handleClose(lastDisconnect?.error?.output?.statusCode, !!state.creds.me);
+      }
+    });
+  } catch (err) {
+    if (mine !== generation) return;
+    wa.status = 'desconectado';
+    wa.lastDisconnect = { code: null, reason: `Não consegui conectar: ${err.message}`, at: Date.now() };
+    console.error('[wpp] erro ao conectar:', err.message);
+    retryIn(backoff(++fails.network));
+  }
+}
+
+/** Botão "Reconectar": tenta de novo agora, mantendo a sessão salva. */
+export function reconnectWhatsApp() {
+  if (resetting) return resetting;
+  clearFails();
+  wa.lastDisconnect = null;
+  return connectWhatsApp();
+}
+
+/** Botão "Desconectar e gerar QR novo": sai do aparelho, apaga a sessão e abre um QR. */
+export function resetWhatsApp() {
+  resetting ??= (async () => {
+    const wasOpen = wa.status === 'conectado';
+    const old = wa.sock;
+    generation++; // a partir daqui os eventos do socket antigo não valem
+    clearTimeout(retryTimer);
+    Object.assign(wa, { status: 'conectando', qr: null, nextRetryAt: null, lastDisconnect: null });
+    try {
+      if (wasOpen) await within(old.logout(), 5000);
+    } catch (err) {
+      console.error('[wpp] não avisou o WhatsApp da saída:', err.message);
+    } finally {
+      endSocket();
     }
+    await sleep(500); // deixa terminar gravações pendentes da sessão antiga
+    wipeSession();
+    disconnectedAt = null;
+    clearFails();
+    await connectWhatsApp();
+  })().finally(() => {
+    resetting = null;
   });
-  sock.ev.on('connection.update', async ({ connection, lastDisconnect, qr }) => {
-    if (qr) {
-      wa.qr = await QRCode.toDataURL(qr);
-      wa.status = 'aguardando QR';
-      console.log('[wpp] Abra o painel e leia o QR Code com o WhatsApp do robô.');
-    }
-    if (connection === 'open') {
-      wa.status = 'conectado';
-      wa.qr = null;
-      wa.me = sock.user?.id;
-      console.log('[wpp] conectado como', wa.me);
-      const offMin = disconnectedAt ? Math.round((Date.now() - disconnectedAt) / 60000) : 0;
-      disconnectedAt = null;
-      if (offMin >= 5) notifyOwner('wpp-volta', `✅ WhatsApp do robô voltou depois de ${offMin} min desconectado. Nesse tempo nada foi postado nem copiado.`, { everyMs: 0 });
-    }
-    if (connection === 'close') {
-      const code = lastDisconnect?.error?.output?.statusCode;
-      wa.status = 'desconectado';
-      disconnectedAt ??= Date.now();
-      if (code === DisconnectReason.loggedOut) {
-        console.log('[wpp] Sessão encerrada. Limpando login antigo e gerando QR Code novo...');
-        fs.rmSync(AUTH_DIR, { recursive: true, force: true });
-        setTimeout(connectWhatsApp, 2000);
-        return;
-      }
-      if (code === DisconnectReason.connectionReplaced) {
-        console.log('[wpp] Outro robô abriu com essa mesma sessão. Feche as outras janelas do robô e reinicie este.');
-        return;
-      }
-      console.log('[wpp] conexão caiu, reconectando em 5s...');
-      setTimeout(connectWhatsApp, 5000);
-    }
-  });
+  return resetting;
+}
+
+/** Desligamento do robô: fecha sem reconectar e sem apagar a sessão. */
+export function stopWhatsApp() {
+  abandon();
 }
 
 export async function listGroups() {

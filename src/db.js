@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { DATA_DIR } from './paths.js';
+import { config } from './config.js';
 
 const FILE = path.join(DATA_DIR, 'db.json');
 fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -10,6 +11,9 @@ fs.mkdirSync(DATA_DIR, { recursive: true });
 // blocked = ofertas que não entraram na fila (filtro ou produto que não confere), para revisar
 const empty = { queue: [], history: [], seen: {}, coupons: {}, blocked: [], stats: { blockedByDay: {} } };
 const db = fs.existsSync(FILE) ? { ...empty, ...JSON.parse(fs.readFileSync(FILE, 'utf8')) } : empty;
+// db.json de versões anteriores não tem todos os contadores
+db.stats.blockedByDay ??= {};
+db.stats.expiredByDay ??= {};
 
 export function save() {
   const tmp = FILE + '.tmp';
@@ -40,7 +44,8 @@ export function enqueue(offer) {
  * Ordem da fila (a primeira é a próxima a sair):
  * 1. as que você mandou para o topo (a mais recente primeiro);
  * 2. as adicionadas à mão (na ordem);
- * 3. as copiadas de grupos, conforme `mode`:
+ * 3. com `mode` = 'fifo' (receber e já enviar), todo o resto na ordem de chegada; senão,
+ *    as copiadas de grupos, conforme `mode`:
  *    'recent' = a mais nova primeiro (promoção fresca) · 'discount' = maior desconto ·
  *    'coupon' = as com cupom primeiro;
  * 4. Shopee por pontuação.
@@ -50,6 +55,10 @@ export function orderedQueue(mode = 'recent') {
   const pinned = ready.filter((q) => q.pinnedAt).sort((a, b) => b.pinnedAt - a.pinnedAt);
   const rest = ready.filter((q) => !q.pinnedAt);
   const manual = rest.filter((q) => q.manual).sort((a, b) => a.createdAt - b.createdAt);
+  if (mode === 'fifo') {
+    const arrival = rest.filter((q) => !q.manual).sort((a, b) => a.createdAt - b.createdAt);
+    return [...pinned, ...manual, ...arrival];
+  }
   const byRecent = (a, b) => b.createdAt - a.createdAt;
   const cmp = {
     recent: byRecent,
@@ -86,20 +95,25 @@ export function addBlocked(offer, reason) {
 
 export const getBlocked = () => db.blocked;
 
-/** "Postar mesmo assim": move a barrada para a fila (ignora o "já postado"). */
+/**
+ * "Postar mesmo assim": move a barrada para a fila (ignora o "já postado").
+ * A validade continua contando de quando a oferta chegou. Retorna { offer } ou { error }.
+ */
 export function releaseBlocked(id) {
   const b = db.blocked.find((x) => x.id === id);
-  if (!b) return null;
-  db.blocked = db.blocked.filter((x) => x.id !== id);
+  if (!b) return { error: 'Essa oferta não existe mais' };
   const { blockedReason, ...offer } = b;
+  offer.receivedAt ??= offer.createdAt;
+  if (isExpired(offer)) return { error: 'Essa oferta venceu: o preço ou o cupom pode não valer mais' };
+  db.blocked = db.blocked.filter((x) => x.id !== id);
   if (db.queue.some((q) => q.key === offer.key)) {
     save();
-    return null;
+    return { error: 'Essa oferta já está na fila' };
   }
   const q = { ...offer, id: crypto.randomUUID(), createdAt: Date.now(), pinnedAt: Date.now() };
   db.queue.push(q);
   save();
-  return q;
+  return { offer: q };
 }
 
 export function removeBlocked(id) {
@@ -156,22 +170,49 @@ export function postedToday() {
 export const getQueue = () => db.queue;
 export const getHistory = () => db.history;
 
+// ---- Validade ---------------------------------------------------------------------------
+// Cupom e promoção relâmpago acabam rápido: oferta parada na fila por muito tempo não sai.
+const SHOPEE_HOURS = 24;
+
+const hasCoupon = (q) => !!q.coupon || !!(q.couponPrice && q.price && q.couponPrice < q.price);
+
 /**
- * Limpa a fila automática antiga: Shopee com mais de 24h, copiadas de grupo com mais de
- * `cloneMaxAgeHours` (promoção relâmpago acaba rápido). Apaga as imagens dessas ofertas.
+ * Quando a oferta vence (ms), ou null se não vence. Vale o prazo mais curto entre:
+ * com cupom (também as adicionadas à mão): `clone.couponMaxAgeHours`;
+ * copiada de grupo: `clone.maxAgeHours`; Shopee: 24h. À mão e sem cupom não vence.
  */
-export function pruneQueue(cloneMaxAgeHours = 6) {
-  const before = db.queue.length;
-  const keep = [];
-  for (const q of db.queue) {
-    const age = Date.now() - q.createdAt;
-    const expired = !q.manual && (q.clone ? age > cloneMaxAgeHours * 3600e3 : age > 86400e3);
-    if (expired) deleteImage(q);
-    else keep.push(q);
-  }
-  db.queue = keep;
-  if (db.queue.length !== before) save();
+export function expiresAt(q) {
+  const base = q.receivedAt ?? q.createdAt ?? Date.now();
+  const limits = [];
+  const couponHours = Number(config.clone.couponMaxAgeHours);
+  if (couponHours > 0 && hasCoupon(q)) limits.push((q.couponAt ?? base) + couponHours * 3600e3);
+  if (!q.manual) limits.push(base + (q.clone ? Number(config.clone.maxAgeHours) || 6 : SHOPEE_HOURS) * 3600e3);
+  return limits.length ? Math.min(...limits) : null;
 }
+
+export function isExpired(q) {
+  const t = expiresAt(q);
+  return t !== null && Date.now() >= t;
+}
+
+/** Ofertas sendo enviadas agora: não podem ser apagadas no meio do envio. */
+export const inFlight = new Set();
+
+/** Tira da fila as ofertas vencidas e apaga as imagens delas. Retorna quantas saíram. */
+export function pruneQueue() {
+  const expired = new Set(db.queue.filter((q) => !inFlight.has(q.id) && isExpired(q)));
+  if (!expired.size) return 0;
+  for (const q of expired) {
+    deleteImage(q);
+    console.log(`[fila] venceu e saiu: "${String(q.title).slice(0, 50)}"`);
+  }
+  db.queue = db.queue.filter((q) => !expired.has(q));
+  db.stats.expiredByDay[today()] = (db.stats.expiredByDay[today()] || 0) + expired.size;
+  save();
+  return expired.size;
+}
+
+export const expiredToday = () => db.stats.expiredByDay[today()] || 0;
 
 /**
  * Cupons vistos nas mensagens copiadas. coupon = { code, store, title, link }.

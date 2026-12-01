@@ -4,10 +4,11 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { ROOT } from './paths.js';
 import { config, saveConfig } from './config.js';
-import { wa, listGroups } from './whatsapp.js';
+import { wa, listGroups, reconnectWhatsApp, resetWhatsApp } from './whatsapp.js';
 import {
   getQueue, getHistory, removeFromQueue, postedToday, getCoupons, removeCoupon,
   orderedQueue, getOffer, updateOffer, pinOffer, getBlocked, releaseBlocked, removeBlocked, getStats,
+  expiresAt, expiredToday, pruneQueue,
 } from './db.js';
 import { filters } from './filters.js';
 import { buildReport } from './report.js';
@@ -23,7 +24,7 @@ async function cachedGroups() {
 }
 import { addManual, linkInfo } from './sources/manual.js';
 import { collectShopee } from './sources/shopee.js';
-import { postNext, schedulerState } from './scheduler.js';
+import { postNext, schedulerState, queueMode } from './scheduler.js';
 import { formatOffer } from './format.js';
 import { cloneStats, MEDIA_DIR, recentSenders } from './clone.js';
 import { cardData, renderCard, deleteCard } from './card.js';
@@ -82,7 +83,9 @@ export function startServer() {
 
   app.get('/api/status', (_req, res) => {
     res.json({
-      whatsapp: { status: wa.status, qr: wa.qr, me: wa.me },
+      whatsapp: { status: wa.status, qr: wa.qr, me: wa.me, lastDisconnect: wa.lastDisconnect, nextRetryAt: wa.nextRetryAt },
+      expiry: { maxAgeHours: config.clone.maxAgeHours, couponMaxAgeHours: config.clone.couponMaxAgeHours },
+      expiredToday: expiredToday(),
       postedToday: postedToday(),
       queueSize: getQueue().length,
       scheduler: schedulerState,
@@ -95,6 +98,17 @@ export function startServer() {
       waitingLink: getQueue().filter((q) => q.waitingLink).length,
       blockedCount: getBlocked().length,
     });
+  });
+
+  // Botões da conexão. Exigem JSON: um formulário de outro site não consegue disparar.
+  const jsonOnly = (req, res, next) => (String(req.headers['content-type']).includes('application/json') ? next() : res.status(415).json({ error: 'Pedido inválido' }));
+  app.post('/api/whatsapp/reconnect', jsonOnly, async (_req, res) => {
+    await reconnectWhatsApp();
+    res.json({ ok: true });
+  });
+  app.post('/api/whatsapp/reset', jsonOnly, async (_req, res) => {
+    await resetWhatsApp();
+    res.json({ ok: true });
   });
 
   app.get('/api/groups', async (_req, res) => {
@@ -153,11 +167,19 @@ export function startServer() {
     }
   });
 
-  // Fila na ordem em que vai sair (posição 1 = próxima).
-  app.get('/api/queue', (_req, res) => {
-    const ordered = orderedQueue(filters().priority);
-    const waiting = getQueue().filter((q) => q.waitingLink);
-    res.json([...ordered, ...waiting].map((o, i) => ({ ...o, position: i + 1, preview: formatOffer(o), thumb: thumb(o) })));
+  // Fila paginada, na ordem em que vai sair (posição 1 = próxima).
+  app.get('/api/queue', (req, res) => {
+    pruneQueue();
+    const all = [...orderedQueue(queueMode()), ...getQueue().filter((q) => q.waitingLink)];
+    const clamp = (v, min, max) => Math.min(Math.max(Math.floor(Number(v)) || min, min), max);
+    const pageSize = req.query.pageSize ? clamp(req.query.pageSize, 1, 100) : 10;
+    const pages = Math.max(1, Math.ceil(all.length / pageSize));
+    const page = clamp(req.query.page, 1, pages);
+    const start = (page - 1) * pageSize;
+    const items = all
+      .slice(start, start + pageSize)
+      .map((o, i) => ({ ...o, position: start + i + 1, expiresAt: expiresAt(o), preview: formatOffer(o), thumb: thumb(o) }));
+    res.json({ items, total: all.length, page, pages });
   });
 
   // Editar uma oferta da fila antes de sair.
@@ -178,7 +200,11 @@ export function startServer() {
     }
     if ('price' in b) fields.price = money(b.price);
     if ('oldPrice' in b) fields.oldPrice = money(b.oldPrice);
-    if ('coupon' in b) fields.coupon = String(b.coupon || '').trim().toUpperCase() || null;
+    if ('coupon' in b) {
+      fields.coupon = String(b.coupon || '').trim().toUpperCase() || null;
+      // cupom novo: a validade dele conta a partir de agora
+      if (fields.coupon && fields.coupon !== String(o.coupon || '').toUpperCase()) fields.couponAt = Date.now();
+    }
     if ('imageUrl' in b) fields.imageUrl = /^https?:\/\//.test(b.imageUrl || '') ? b.imageUrl.trim() : o.imageUrl;
     const p = fields.price ?? o.price;
     const op = 'oldPrice' in fields ? fields.oldPrice : o.oldPrice;
@@ -201,8 +227,8 @@ export function startServer() {
     res.json(getBlocked().map((o) => ({ ...o, preview: formatOffer(o), thumb: thumb(o) })));
   });
   app.post('/api/blocked/:id/release', (req, res) => {
-    const q = releaseBlocked(req.params.id);
-    res.json(q ? { ok: true, offer: q } : { error: 'Essa oferta já está na fila ou não existe mais' });
+    const r = releaseBlocked(req.params.id);
+    res.json(r.error ? r : { ok: true, offer: r.offer });
   });
   app.delete('/api/blocked/:id', (req, res) => {
     removeBlocked(req.params.id);
@@ -270,12 +296,28 @@ export function startServer() {
       endHour: int(b.endHour, 1, 24),
       maxPerDay: int(b.maxPerDay, 1, 1000),
     };
+    if ('instant' in b) next.instant = !!b.instant;
+    if ('instantIntervalSeconds' in b) next.instantIntervalSeconds = int(b.instantIntervalSeconds, 20, 3600);
     const bad = Object.entries(next).filter(([, v]) => v === null).map(([k]) => k);
-    if (bad.length) return res.status(400).json({ error: `Valor inválido: ${bad.join(', ')}. Intervalo 20 s a 4 h, horas 0–24, limite 1–1000.` });
+    if (bad.length) return res.status(400).json({ error: `Valor inválido: ${bad.join(', ')}. Intervalo 20 s a 4 h (no modo receber e já enviar, 20 s a 1 h), horas 0–24, limite 1–1000.` });
     if (next.endHour <= next.startHour) return res.status(400).json({ error: 'O horário de fim precisa ser depois do início.' });
     Object.assign(config.posting, next);
     saveConfig();
     res.json({ ok: true, posting: config.posting });
+  });
+
+  // Validade das ofertas na fila.
+  app.post('/api/expiry', (req, res) => {
+    const hours = (v) => {
+      const x = Number(String(v ?? '').replace(',', '.'));
+      return Number.isFinite(x) && x >= 0.25 && x <= 72 ? x : null;
+    };
+    const maxAgeHours = hours(req.body?.maxAgeHours);
+    const couponMaxAgeHours = hours(req.body?.couponMaxAgeHours);
+    if (maxAgeHours === null || couponMaxAgeHours === null) return res.status(400).json({ error: 'A validade precisa ficar entre 0,25 e 72 horas.' });
+    Object.assign(config.clone, { maxAgeHours, couponMaxAgeHours });
+    saveConfig();
+    res.json({ ok: true, maxAgeHours, couponMaxAgeHours, removed: pruneQueue() });
   });
 
   // "Buscar dados": título, preço, desconto, foto e seu link a partir de um link colado.

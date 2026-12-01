@@ -1,6 +1,6 @@
 // Loop automático: busca ofertas e posta respeitando horário, intervalo e limite diário.
 import { config } from './config.js';
-import { nextOffer, getOffer, markPosted, postedToday, pruneQueue, pruneOld, updateOffer, retryWaitingLinks } from './db.js';
+import { nextOffer, getOffer, markPosted, postedToday, pruneQueue, pruneOld, updateOffer, retryWaitingLinks, isExpired, inFlight } from './db.js';
 import { filters } from './filters.js';
 import { generateMeliLink, geradorStatus, gerador } from './sources/mlgerador.js';
 import { ml } from './sources/mercadolivre.js';
@@ -12,6 +12,9 @@ import { offerImage, deleteCard } from './card.js';
 let lastPost = 0;
 let lastSearch = 0;
 let busy = false;
+let sending = false; // um envio por vez (o automático e o "postar agora" do painel)
+let jitter = 1; // variação do intervalo normal, sorteada a cada post
+const startedAt = Date.now();
 let clearedOldWaiting = false;
 export const schedulerState = { lastPost: null, lastSearch: null, lastError: null };
 
@@ -61,15 +64,44 @@ function fallbackLink(offer, error = null) {
   return updateOffer(offer.id, { link, text, linkType: 'padrao', linkError: error }) || offer;
 }
 
+/** Ordem de saída: no modo "receber e já enviar" é a ordem de chegada. */
+export const queueMode = () => (config.posting.instant ? 'fifo' : filters().priority);
+
+/** Espera entre um post e outro. */
+function intervalMs() {
+  const p = config.posting;
+  if (p.instant) return (Number(p.instantIntervalSeconds) || 40) * 1000;
+  return p.intervalMinutes * 60e3 * jitter; // ±20% para parecer menos robótico
+}
+
 /** Posta a próxima da fila, ou a oferta `id` ("postar esta agora"). */
-export async function postNext({ force = false, id = null } = {}) {
+export async function postNext(opts = {}) {
+  if (sending) return { ok: false, reason: 'Já tem um envio em andamento' };
+  sending = true;
+  try {
+    return await sendNext(opts);
+  } catch (err) {
+    lastPost = Date.now(); // não tenta de novo a cada segundo
+    throw err;
+  } finally {
+    sending = false;
+    inFlight.clear();
+  }
+}
+
+async function sendNext({ force = false, id = null }) {
   const p = config.posting;
   if (wa.status !== 'conectado') return { ok: false, reason: 'WhatsApp desconectado' };
   if (!p.groups.length) return { ok: false, reason: 'Nenhum grupo selecionado' };
   if (!force && postedToday() >= p.maxPerDay) return { ok: false, reason: 'Limite diário atingido' };
 
-  const next = id ? getOffer(id) : nextOffer(filters().priority);
+  const chosen = id ? getOffer(id) : null;
+  const chosenExpired = !!chosen && isExpired(chosen);
+  pruneQueue(); // nunca anuncia oferta vencida
+  if (chosenExpired) return { ok: false, reason: 'Essa oferta venceu e saiu da fila' };
+  const next = id ? getOffer(id) : nextOffer(queueMode());
   if (!next) return { ok: false, reason: id ? 'Essa oferta não está mais na fila' : 'Fila vazia' };
+  inFlight.add(next.id);
   const offer = await ensureMeliLink(next); // meli.la oficial, ou link padrão se o gerador falhar
 
   const text = formatOffer(offer);
@@ -92,9 +124,12 @@ export async function postNext({ force = false, id = null } = {}) {
     }
   }
   deleteCard(card);
+  lastPost = Date.now();
+  jitter = rand(0.8, 1.2);
+  // caiu no meio do envio e nada saiu: a oferta continua na fila (até vencer)
+  if (!sent && wa.status !== 'conectado') return { ok: false, reason: 'WhatsApp desconectado' };
   markPosted(offer, sent > 0 ? 'ok' : 'erro');
   if (!sent) notifyOwner('post-erro', `❌ Não consegui postar "${offer.title.slice(0, 80)}" em nenhum dos ${p.groups.length} grupo(s). Veja os logs do robô.`, { everyMs: 3600e3 });
-  lastPost = Date.now();
   schedulerState.lastPost = lastPost;
   console.log(`[post] "${offer.title.slice(0, 50)}" enviado para ${sent}/${p.groups.length} grupos`);
   return { ok: sent > 0, offer, sent };
@@ -104,7 +139,7 @@ async function tick() {
   if (busy) return;
   busy = true;
   try {
-    pruneQueue(config.clone.maxAgeHours);
+    pruneQueue();
     pruneOld(config.coupons.keepDays);
     // filas antigas: ofertas marcadas "aguardando link" (versão anterior) voltam a valer
     if (!clearedOldWaiting) {
@@ -115,13 +150,13 @@ async function tick() {
     if (Date.now() - lastSearch >= searchMs) {
       lastSearch = Date.now();
       schedulerState.lastSearch = lastSearch;
-      await collectShopee();
+      collectShopee().catch((err) => console.error('[shopee]', err.message));
     }
-    // intervalo com variação de ±20% para parecer menos robótico
-    const interval = config.posting.intervalMinutes * 60e3 * rand(0.8, 1.2);
-    if (inWindow() && Date.now() - lastPost >= interval) {
+    if (!sending && inWindow() && Date.now() - lastPost >= intervalMs()) {
       const r = await postNext();
-      if (r.reason === 'Fila vazia' && wa.status === 'conectado') {
+      // em "receber e já enviar" a fila vazia é normal: só avisa depois de 3h sem nada
+      const longIdle = !config.posting.instant || Date.now() - Math.max(lastPost, startedAt) > 3 * 3600e3;
+      if (r.reason === 'Fila vazia' && wa.status === 'conectado' && longIdle) {
         notifyOwner('fila-vazia', '📭 A fila de ofertas está vazia: nada para postar agora. Confira se os grupos de origem estão mandando ofertas ou adicione uma pelo painel.');
       }
     }
@@ -135,11 +170,12 @@ async function tick() {
 
 let timers = [];
 export function startScheduler() {
-  timers = [setInterval(tick, 10e3), setTimeout(tick, 10e3)];
+  // confere a cada segundo, para a oferta que chega sair na hora
+  timers = [setInterval(tick, 1000)];
 }
 
 /** Para o loop e espera o post em andamento terminar (até 2 min). */
 export async function stopScheduler() {
   timers.forEach(clearTimeout);
-  for (let i = 0; busy && i < 120; i++) await sleep(1000);
+  for (let i = 0; (busy || sending) && i < 120; i++) await sleep(1000);
 }

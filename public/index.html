@@ -345,6 +345,13 @@
   @keyframes fade-in { from { opacity: 0; } }
   @keyframes pop-in { from { opacity: 0; transform: translateY(8px) scale(.97); } }
 
+  .row[hidden] { display: none; }
+  .pager { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; margin-top: 10px; }
+  .pager:empty { display: none; }
+  .pager button { margin: 0; padding: 6px 12px; font-size: 13px; }
+  .pager button[disabled] { cursor: default; opacity: .45; }
+  #wa { cursor: pointer; }
+
   table.data { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
   table.data th, table.data td { text-align: left; padding: 6px 8px; border-top: 1px solid var(--line); }
   table.data td.n, table.data th.n { text-align: right; font-variant-numeric: tabular-nums; }
@@ -358,7 +365,7 @@
       <div><b>GABANNA<span class="promo">PROMOS</span></b><small>Ofertas · cupons · achadinhos · descontos</small></div>
     </div>
     <div class="spacer"></div>
-    <span id="wa"><span class="pill">…</span></span>
+    <span id="wa" onclick="showTab('config')" title="Conexão do WhatsApp"><span class="pill">…</span></span>
     <nav class="tabs" role="tablist" aria-label="Seções do painel">
       <button role="tab" data-go="inicio">Início</button>
       <button role="tab" data-go="fila">Fila<span class="count" id="tabQueue"></span></button>
@@ -411,7 +418,9 @@
     <section class="card">
       <h2><span class="ic">📋</span>Fila</h2>
       <p class="muted" id="queueHint">Na ordem em que vai sair. "Topo" passa a oferta na frente de todas.</p>
+      <div id="expiredInfo" class="muted"></div>
       <div id="queue" class="muted">Vazia</div>
+      <div class="pager" id="queuePager"></div>
     </section>
     <section class="card">
       <h2><span class="ic">🚫</span>Barradas</h2>
@@ -521,15 +530,39 @@
   <!-- ================= CONFIGURAÇÕES ================= -->
   <div class="tabpane" data-tab="config" hidden>
     <section class="card">
+      <h2><span class="ic">📱</span>Conexão do WhatsApp</h2>
+      <div id="waStatus" class="gstatus">…</div>
+      <div class="qr" id="qrConfig"></div>
+      <div class="actions">
+        <button class="secondary" onclick="waReconnect(this)">Reconectar</button>
+        <button onclick="waReset(this)">Desconectar e gerar QR novo</button>
+      </div>
+    </section>
+
+    <section class="card">
       <h2><span class="ic">⏱️</span>Postagem</h2>
-      <p class="muted">Vale a partir do próximo minuto, sem reiniciar. O intervalo varia ±20% sozinho para parecer menos robótico.</p>
+      <p class="muted">Vale na hora, sem reiniciar.</p>
+      <label class="check"><input type="checkbox" id="pInstant" onchange="syncInstant()"> Receber e já enviar: a oferta sai assim que chega; se chegarem várias, saem na ordem de chegada</label>
+      <div class="row" id="instantRow">
+        <div><label>Espera entre uma oferta e outra (segundos)</label><input id="pInstantSec" type="number" min="20" max="3600" inputmode="numeric"></div>
+      </div>
       <div class="row row4">
-        <div><label>Intervalo entre posts (segundos)</label><input id="pInterval" type="number" min="20" max="14400" inputmode="numeric"></div>
+        <div id="normalInterval"><label>Intervalo entre posts (segundos, varia ±20%)</label><input id="pInterval" type="number" min="20" max="14400" inputmode="numeric"></div>
         <div><label>Começa às (h)</label><input id="pStart" type="number" min="0" max="23" inputmode="numeric"></div>
         <div><label>Termina às (h)</label><input id="pEnd" type="number" min="1" max="24" inputmode="numeric"></div>
         <div><label>Limite por dia</label><input id="pMax" type="number" min="1" max="1000" inputmode="numeric"></div>
       </div>
       <div class="actions"><button onclick="savePosting(this)">Salvar postagem</button><span id="postingMsg" class="muted"></span></div>
+    </section>
+
+    <section class="card">
+      <h2><span class="ic">⌛</span>Validade das ofertas</h2>
+      <p class="muted">Oferta que passa desse tempo é apagada da fila e não é anunciada. Conta de quando a mensagem chegou no grupo. Ofertas que você adiciona à mão e sem cupom não vencem.</p>
+      <div class="row">
+        <div><label>Com cupom (horas)</label><input id="xCoupon" inputmode="decimal"></div>
+        <div><label>Copiadas de grupo (horas)</label><input id="xClone" inputmode="decimal"></div>
+      </div>
+      <div class="actions"><button onclick="saveExpiry(this)">Salvar validade</button><span id="expiryMsg" class="muted"></span></div>
     </section>
 
     <section class="card">
@@ -541,7 +574,7 @@
         <div><label>Preço mínimo (R$)</label><input id="fMin" inputmode="decimal" placeholder="0 = sem limite"></div>
         <div><label>Preço máximo (R$)</label><input id="fMax" inputmode="decimal" placeholder="0 = sem limite"></div>
         <div><label>Desconto mínimo (%)</label><input id="fDisc" inputmode="numeric" placeholder="0 = qualquer"></div>
-        <div><label>O que sai primeiro</label>
+        <div><label>Sai primeiro (fora do receber e já enviar)</label>
           <select id="fPriority">
             <option value="recent">A mais nova</option>
             <option value="discount">Maior desconto</option>
@@ -711,6 +744,10 @@ async function refresh() {
   activeGroups = s.posting.groups;
   sourceGroups = s.sourceGroups;
   if (!postingFilled) {
+    $('pInstant').checked = !!s.posting.instant; $('pInstantSec').value = s.posting.instantIntervalSeconds;
+    syncInstant();
+    expiry = s.expiry;
+    $('xCoupon').value = String(expiry.couponMaxAgeHours).replace('.', ','); $('xClone').value = String(expiry.maxAgeHours).replace('.', ',');
     $('pInterval').value = Math.round(s.posting.intervalMinutes * 60); $('pStart').value = s.posting.startHour;
     $('pEnd').value = s.posting.endHour; $('pMax').value = s.posting.maxPerDay;
     postingFilled = true;
@@ -730,21 +767,56 @@ async function refresh() {
   showMl(s.ml);
   $('geradorStatus').innerHTML = geradorHtml(s.gerador);
   $('geradorMini').innerHTML = geradorHtml(s.gerador);
-  $('qr').innerHTML = s.whatsapp.qr
-    ? `<p class="muted">No celular do robô: WhatsApp → Aparelhos conectados → Conectar aparelho.</p><img src="${s.whatsapp.qr}" alt="QR Code do WhatsApp">`
-    : '';
+  showWhatsApp(s.whatsapp);
+  $('expiredInfo').textContent = s.expiredToday ? `${s.expiredToday} oferta(s) venceram hoje e saíram da fila sem serem anunciadas.` : '';
 
   if (tab === 'inicio') await loadHome();
   if (tab === 'fila') await loadQueueTab();
 }
 
+// ===================== WHATSAPP =====================
+/** Só redesenha quando muda (o QR não pisca a cada atualização). */
+const setHtml = (id, html) => { if ($(id).dataset.html !== html) { $(id).innerHTML = html; $(id).dataset.html = html; } };
+
+function showWhatsApp(w) {
+  const qr = w.qr
+    ? `<p class="muted">No celular do robô: WhatsApp → Aparelhos conectados → Conectar aparelho.</p><img src="${w.qr}" alt="QR Code do WhatsApp">`
+    : '';
+  const on = w.status === 'conectado';
+  setHtml('qrConfig', qr);
+  setHtml('qr', qr || (on ? '' : `<button class="secondary" onclick="showTab('config')">Conectar o WhatsApp</button>`));
+  const retry = w.nextRetryAt ? ` Próxima tentativa às ${new Date(w.nextRetryAt).toLocaleTimeString('pt-BR')}.` : '';
+  setHtml('waStatus', `<span class="pill ${on ? 'ok' : ''}">${esc(w.status)}</span>
+    ${on && w.me ? `<div style="margin-top:6px">Número: <b>+${esc(w.me.split(':')[0].split('@')[0])}</b></div>` : ''}
+    ${!on && w.lastDisconnect ? `<div class="muted" style="margin-top:6px">${esc(w.lastDisconnect.reason)}.${esc(retry)}</div>` : ''}`);
+}
+function waReconnect(btn) {
+  return busy(btn, 'Reconectando...', async () => {
+    await api('/api/whatsapp/reconnect', { method: 'POST', body: '{}' });
+    toast('Tentando conectar de novo.');
+    await refresh();
+  });
+}
+async function waReset(btn) {
+  const ok = await ask({
+    icon: '📱', title: 'Gerar um QR Code novo?', ok: 'Desconectar', danger: true,
+    message: 'O WhatsApp atual é desconectado e o robô para de postar até você ler o novo QR Code.',
+  });
+  if (!ok) return;
+  return busy(btn, 'Gerando...', async () => {
+    await api('/api/whatsapp/reset', { method: 'POST', body: '{}' });
+    toast('Sessão apagada. O QR Code aparece em alguns segundos.');
+    await refresh();
+  });
+}
+
 async function loadHome() {
-  const q = await api('/api/queue');
-  const o = q[0];
+  const q = await api('/api/queue?pageSize=1');
+  const o = q.items[0];
   $('nextOffer').innerHTML = o
     ? `<div class="next">${o.thumb ? `<img src="${esc(o.thumb)}" alt="">` : ''}
         <div style="min-width:0"><b>${esc(o.title)}</b><br><span class="muted">${esc(o.store)}${o.price ? ` · ${brl(o.price)}` : ''}${o.coupon ? ` · cupom ${esc(o.coupon)}` : ''}</span></div></div>
-       <div class="actions"><button class="secondary" onclick="showTab('fila')">Ver a fila (${q.length})</button></div>`
+       <div class="actions"><button class="secondary" onclick="showTab('fila')">Ver a fila (${q.total})</button></div>`
     : 'Fila vazia';
   const c = await api('/api/coupons');
   $('coupons').innerHTML = c.length ? c.map((x) => `
@@ -759,6 +831,14 @@ async function loadHome() {
 let editing = null; // id em edição: a atualização automática não redesenha a fila
 const linkBadge = (o) => (o.store !== 'Mercado Livre' ? '' : o.linkType === 'meli' || /meli\.la/.test(o.link) ? '<span class="badge green">link oficial</span>' : o.linkType === 'padrao' ? '<span class="badge red">link padrão</span>' : '');
 
+/** "vence em 1 h 20 min" */
+function expiryBadge(o) {
+  if (!o.expiresAt) return '';
+  const min = Math.max(0, Math.ceil((o.expiresAt - Date.now()) / 60000));
+  const left = min >= 60 ? `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}` : `${min} min`;
+  return `<span class="badge ${min <= 30 ? 'red' : ''}">vence em ${left}</span>`;
+}
+
 function queueItem(o) {
   const disc = o.discount || o.discountPct;
   return `<div class="item q" id="q-${o.id}">
@@ -770,6 +850,7 @@ function queueItem(o) {
         ${o.manual ? '<span class="badge">adicionada</span>' : o.clone ? '<span class="badge">copiada</span>' : ''}
         ${disc ? `<span class="badge green">-${disc}%</span>` : ''}
         ${o.coupon ? `<span class="badge gold">cupom ${esc(o.coupon)}</span>` : ''}
+        ${expiryBadge(o)}
         ${linkBadge(o)}
       </div>
       <pre onclick="this.closest('.q').classList.toggle('open')" title="Clique para ver tudo">${esc(o.preview)}</pre>
@@ -784,11 +865,31 @@ function queueItem(o) {
     </div></div>`;
 }
 
-let queueCache = [];
+let queueCache = []; // ofertas da página atual
+let queuePage = 1;
+let queueRequest = 0;
+async function loadQueue() {
+  const mine = ++queueRequest;
+  const r = await api('/api/queue?page=' + queuePage);
+  if (mine !== queueRequest || editing) return; // chegou atrasada, ou começou uma edição
+  queuePage = r.page; // a página pode ter sumido depois de um post ou remoção
+  queueCache = r.items;
+  $('queue').innerHTML = queueCache.length ? queueCache.map(queueItem).join('') : 'Vazia';
+  $('queuePager').innerHTML = r.pages > 1
+    ? `<button class="secondary" onclick="goPage(${r.page - 1})" ${r.page <= 1 ? 'disabled' : ''}>‹ Anterior</button>
+       <span class="muted">Página ${r.page} de ${r.pages} · ${r.total} ofertas</span>
+       <button class="secondary" onclick="goPage(${r.page + 1})" ${r.page >= r.pages ? 'disabled' : ''}>Próxima ›</button>`
+    : '';
+}
+function goPage(n) {
+  editing = null;
+  queuePage = n;
+  quiet(loadQueue)();
+}
+
 async function loadQueueTab() {
   if (editing) return; // não apaga o que você está editando
-  queueCache = await api('/api/queue');
-  $('queue').innerHTML = queueCache.length ? queueCache.map(queueItem).join('') : 'Vazia';
+  await loadQueue();
 
   const b = await api('/api/blocked');
   $('blocked').innerHTML = b.length ? b.slice(0, 40).map((o) => `
@@ -1128,18 +1229,44 @@ function fmtInterval(min) {
   if (s < 60) return `${s} s`;
   return `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}`;
 }
+function postingText(p) {
+  const hours = `das ${p.startHour}h às ${p.endHour}h`;
+  if (p.instant) return `Receber e já enviar, ${fmtInterval(p.instantIntervalSeconds / 60)} entre uma oferta e outra, ${hours}, até ${p.maxPerDay} por dia.`;
+  const perDay = Math.floor(((p.endHour - p.startHour) * 60) / p.intervalMinutes);
+  return `1 post a cada ~${fmtInterval(p.intervalMinutes)}, ${hours}, até ${Math.min(perDay, p.maxPerDay)} por dia.`;
+}
 function showPostingEstimate(p) {
   if ($('postingMsg').dataset.saved) return;
-  const perDay = Math.floor(((p.endHour - p.startHour) * 60) / p.intervalMinutes);
-  $('postingMsg').textContent = `Hoje: 1 post a cada ~${fmtInterval(p.intervalMinutes)}, das ${p.startHour}h às ${p.endHour}h, até ${Math.min(perDay, p.maxPerDay)} por dia.`;
+  $('postingMsg').textContent = `Agora: ${postingText(p)}`;
+}
+function syncInstant() {
+  const on = $('pInstant').checked;
+  $('instantRow').hidden = !on;
+  $('normalInterval').hidden = on;
+}
+
+let expiry = null; // validade salva no servidor
+async function saveExpiry(btn) {
+  const body = { couponMaxAgeHours: $('xCoupon').value, maxAgeHours: $('xClone').value };
+  const num = (v) => Number(String(v).replace(',', '.'));
+  if (expiry && (num(body.couponMaxAgeHours) < expiry.couponMaxAgeHours || num(body.maxAgeHours) < expiry.maxAgeHours)) {
+    const ok = await ask({ icon: '⌛', title: 'Diminuir a validade?', ok: 'Salvar', danger: true, message: 'As ofertas da fila que passarem do novo prazo são apagadas agora.' });
+    if (!ok) return;
+  }
+  return busy(btn, 'Salvando...', async () => {
+    const r = await api('/api/expiry', { method: 'POST', body: JSON.stringify(body) });
+    expiry = r;
+    const text = `Salvo!${r.removed ? ` ${r.removed} oferta(s) vencida(s) saíram da fila.` : ''}`;
+    $('expiryMsg').innerHTML = `<span class="ok-text">✓ ${esc(text)}</span>`;
+    toast(text);
+    await refresh();
+  });
 }
 function savePosting(btn) {
   return busy(btn, 'Salvando...', async () => {
-    const body = { intervalSeconds: $('pInterval').value, startHour: $('pStart').value, endHour: $('pEnd').value, maxPerDay: $('pMax').value };
+    const body = { intervalSeconds: $('pInterval').value, startHour: $('pStart').value, endHour: $('pEnd').value, maxPerDay: $('pMax').value, instant: $('pInstant').checked, instantIntervalSeconds: $('pInstantSec').value };
     const r = await api('/api/posting', { method: 'POST', body: JSON.stringify(body) });
-    const p = r.posting;
-    const perDay = Math.min(Math.floor(((p.endHour - p.startHour) * 60) / p.intervalMinutes), p.maxPerDay);
-    const text = `Salvo! 1 post a cada ~${fmtInterval(p.intervalMinutes)}, das ${p.startHour}h às ${p.endHour}h, até ${perDay} por dia.`;
+    const text = `Salvo! ${postingText(r.posting)}`;
     $('postingMsg').innerHTML = `<span class="ok-text">✓ ${esc(text)}</span>`;
     $('postingMsg').dataset.saved = '1';
     setTimeout(() => delete $('postingMsg').dataset.saved, 8000);

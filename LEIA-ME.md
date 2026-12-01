@@ -19,7 +19,7 @@ Este robô busca promoções, coloca o seu link de afiliado e posta sozinho nos 
 2. Nesta pasta, rode `npm install`.
 3. Rode `npm start`. Na primeira vez ele cria o `config.json`.
 4. Abra http://localhost:3000.
-5. Leia o QR Code com o WhatsApp do número do robô (WhatsApp → Aparelhos conectados).
+5. Em **Configurações → Conexão do WhatsApp**, leia o QR Code com o WhatsApp do número do robô (WhatsApp → Aparelhos conectados).
 6. Clique em **Recarregar grupos**, marque os grupos e clique em **Salvar seleção**.
 
 ## Links oficiais do Mercado Livre (meli.la com "Indicado por")
@@ -51,14 +51,18 @@ O que o robô faz com cada mensagem do grupo copiado:
 - apaga as linhas com convite de grupo e redes sociais, e as linhas com links que ele não conseguiu trocar;
 - se nenhum link virou seu, ele não posta;
 - mantém o texto e a foto originais;
-- posta primeiro as ofertas mais recentes, respeitando o intervalo e o limite diário;
-- ofertas que ficam mais de 6 horas na fila são descartadas;
+- no modo **Receber e já enviar** (padrão), posta assim que a oferta chega; se chegarem várias, saem na ordem de chegada, com 40 segundos entre uma e outra;
+- fora desse modo, usa o intervalo normal e a prioridade escolhida nos filtros;
+- respeita o horário e o limite diário;
+- ofertas vencidas são apagadas sem serem anunciadas: com cupom depois de 3 horas, sem cupom depois de 6 horas (ajuste em **Configurações → Validade das ofertas**);
 - não repete o mesmo produto por 7 dias;
 - anota os **cupons** que aparecem na mensagem (ex.: "Use o Cupom: TODOSITE2111") no cartão **Cupons vistos** do painel.
 
 ## Configuração (`config.json`)
 
-- `posting.intervalMinutes`: minutos entre um post e outro (o robô varia ±20%).
+- `posting.instant` / `instantIntervalSeconds`: modo receber e já enviar, e a espera em segundos entre uma oferta e outra (padrão: ligado, 40).
+- `posting.intervalMinutes`: fora desse modo, minutos entre um post e outro (o robô varia ±20%).
+- `clone.maxAgeHours` / `couponMaxAgeHours`: validade na fila das copiadas de grupo e das ofertas com cupom (padrão: 6 e 3 horas).
 - `posting.startHour` / `endHour`: horário em que ele pode postar (padrão: 8h às 22h).
 - `posting.maxPerDay`: limite de posts por dia.
 - `shopee.appId` / `secret`: pegue em affiliate.shopee.com.br > Open API. Depois coloque `"enabled": true`.
@@ -101,4 +105,4 @@ Painel na VPS:
 - **Use um chip dedicado ao robô**, não o seu número pessoal. A biblioteca usada (Baileys) não é oficial, e enviar mensagens demais pode fazer o WhatsApp bloquear o número.
 - Comece com um intervalo maior (20 a 30 min) e poucos grupos. O robô já espera alguns segundos entre um grupo e outro.
 - O robô só funciona com o PC ligado e o `npm start` rodando. Para rodar 24h, coloque numa VPS.
-- Se o celular desconectar o aparelho, apague a pasta `auth` e leia o QR de novo.
+- Se o celular desconectar o aparelho, o robô gera um QR Code novo sozinho. Se não conectar, use **Configurações → Conexão do WhatsApp → Desconectar e gerar QR novo**.

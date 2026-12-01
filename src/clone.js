@@ -4,7 +4,7 @@ import path from 'node:path';
 import { downloadMediaMessage, normalizeMessageContent } from 'baileys';
 import { config } from './config.js';
 import { DATA_DIR } from './paths.js';
-import { enqueue, wasSeenRecently, recordCoupon, addBlocked } from './db.js';
+import { enqueue, wasSeenRecently, recordCoupon, addBlocked, isExpired } from './db.js';
 import { checkFilters } from './filters.js';
 import { pricesFromText } from './card.js';
 import { isMlUrl, toMyMlLink } from './sources/mercadolivre.js';
@@ -205,6 +205,12 @@ export async function handleMessage(sock, msg) {
   rememberSender(msg);
   if (!isAllowedSender(msg)) return; // não é uma das pessoas escolhidas
   cloneStats.read++;
+  // a validade conta de quando a mensagem foi enviada (depois de uma queda elas chegam atrasadas)
+  const sentAt = Number(msg.messageTimestamp) * 1000;
+  const receivedAt = sentAt > 0 ? Math.min(sentAt, Date.now()) : Date.now();
+  if (isExpired({ clone: true, receivedAt, coupon: extractCoupons(text)[0] })) {
+    return ignore('Vencida: a mensagem é antiga, o preço ou o cupom pode não valer mais', { text, url: urls[0], group: jid });
+  }
 
   let newText = text;
   let first = null;
@@ -272,6 +278,7 @@ export async function handleMessage(sock, msg) {
     link: first.link,
     sourceUrl: first.sourceUrl, // link original do grupo (para conferir casos estranhos)
     sourceGroup: jid, // de qual grupo veio (relatório)
+    receivedAt,
     coupon: coupons[0] || null,
     price,
     discountPct: price && oldPrice ? Math.round((1 - price / oldPrice) * 100) : null,
