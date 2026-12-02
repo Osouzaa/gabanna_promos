@@ -7,7 +7,7 @@ import { ROOT, DATA_DIR } from './paths.js';
 
 const W = 1080;
 const H = 1080;
-const PHOTO_H = 600; // altura da parte de cima (foto); textos começam abaixo
+const PHOTO_H = 830; // altura da parte de cima (foto); textos começam abaixo
 // moldura branca da foto: abaixo do selo da loja e encostando no selo de desconto (efeito adesivo)
 const FRAME = { x: 56, y: 118, w: W - 112, h: PHOTO_H - 118 - 12 };
 const CARD_DIR = path.join(DATA_DIR, 'cards');
@@ -106,7 +106,7 @@ export async function renderCard(o) {
   const store = o.store || 'Oferta';
 
   const P = 64; // margem
-  let y = PHOTO_H + 70;
+  let y = PHOTO_H + 62;
   const parts = [];
 
   // selo da loja, em cima da foto
@@ -123,36 +123,18 @@ export async function renderCard(o) {
       <text x="85" y="90" text-anchor="middle" font-family="${FONT}" font-size="20" font-weight="700" letter-spacing="3" fill="#5a3520">OFF</text></g>`);
   }
 
-  // título
-  for (const line of wrap(o.title || 'Oferta', 42, W - P * 2, 2)) {
-    parts.push(`<text x="${P}" y="${y}" font-family="${FONT}" font-size="42" font-weight="700" fill="#f2e4d4">${xml(line)}</text>`);
-    y += 54;
-  }
-  y += 22;
-
-  // preços
-  if (oldPrice) {
-    const t = `De ${brl(oldPrice)}`;
-    parts.push(`<text x="${P}" y="${y}" font-family="${FONT}" font-size="34" fill="#b8987f">${xml(t)}</text>
-      <line x1="${P}" y1="${y - 11}" x2="${P + t.length * 16.2}" y2="${y - 11}" stroke="#b8987f" stroke-width="3"/>`);
-    y += 92;
-  } else y += 50;
-  if (price) {
-    parts.push(`<text x="${P}" y="${y}" font-family="${FONT}" font-size="40" font-weight="600" fill="#d6a66b">Por</text>
-      <text x="${P + 82}" y="${y}" font-family="${FONT}" font-size="88" font-weight="800" fill="#e8c495" letter-spacing="-2">${xml(brl(price))}</text>`);
-  }
-  const inst = o.installments;
-  if (price && inst?.count > 1 && inst.value) {
-    const t = `em até ${inst.count}x de ${brl(inst.value)}${inst.noInterest ? ' sem juros' : ''}`;
-    parts.push(`<text x="${P}" y="${y + 50}" font-family="${FONT}" font-size="32" font-weight="500" fill="#e2cdb6">${xml(t)}</text>`);
+  // título (largura limitada para não bater na logo)
+  for (const line of wrap(o.title || 'Oferta', 40, W - P * 2 - 220, 2)) {
+    parts.push(`<text x="${P}" y="${y}" font-family="${FONT}" font-size="40" font-weight="700" fill="#f2e4d4">${xml(line)}</text>`);
+    y += 50;
   }
 
   // cupom
   if (o.coupon) {
     const code = noEmoji(o.coupon).toUpperCase().slice(0, 22);
     const cw = code.length * 25 + 230;
-    const cy = H - 118;
-    parts.push(`<rect x="${P}" y="${cy}" width="${cw}" height="70" rx="18" fill="rgba(214,166,107,.12)" stroke="#d6a66b" stroke-width="3" stroke-dasharray="12 8"/>
+    const cy = H - 100;
+    parts.push(`<rect x="${P}" y="${cy}" width="${cw}" height="64" rx="18" fill="rgba(214,166,107,.12)" stroke="#d6a66b" stroke-width="3" stroke-dasharray="12 8"/>
       <text x="${P + 28}" y="${cy + 46}" font-family="${FONT}" font-size="26" font-weight="600" fill="#d6a66b">CUPOM</text>
       <text x="${P + 150}" y="${cy + 47}" font-family="'Cascadia Code', Consolas, 'DejaVu Sans Mono', monospace" font-size="36" font-weight="700" letter-spacing="2" fill="#f2e4d4">${xml(code)}</text>`);
   }
@@ -162,7 +144,7 @@ export async function renderCard(o) {
   // canto inferior direito como imagem (logo.png).
   const star = (x, y, s) => `<path transform="translate(${x} ${y}) scale(${s})" d="M0-10 2.6-2.6 10 0 2.6 2.6 0 10-2.6 2.6-10 0-2.6-2.6Z"/>`;
   const rings = `<g fill="none" stroke="#d6a66b" opacity=".16"><circle cx="${W - 150}" cy="${H - 330}" r="250" stroke-width="3"/><circle cx="${W - 150}" cy="${H - 330}" r="168" stroke-width="2"/></g>
-    <g fill="#d6a66b" opacity=".32">${star(W - 150, H - 580, 1.4)}${star(W - 395, H - 270, 1)}${star(W - 64, 616, 0.8)}</g>`;
+    <g fill="#d6a66b" opacity=".32">${star(W - 90, PHOTO_H - 60, 1.2)}${star(W - 395, H - 270, 1)}${star(W - 64, PHOTO_H + 30, 0.8)}</g>`;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">
     <defs>
       <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4a2719"/><stop offset="1" stop-color="#2a150d"/></linearGradient>
@@ -183,7 +165,7 @@ export async function renderCard(o) {
   if (photo) {
     try {
       // foto dentro da moldura branca, com respiro nas bordas
-      const pad = 28;
+      const pad = 20;
       const boxW = FRAME.w - pad * 2;
       const boxH = FRAME.h - pad * 2;
       const img = await sharp(photo).resize(boxW, boxH, { fit: 'inside' }).flatten({ background: '#fff' }).png().toBuffer();
@@ -205,13 +187,13 @@ export async function renderCard(o) {
   }
 
   // marca: logo redonda no canto inferior direito
-  const L = 150;
+  const L = 210;
   const circle = Buffer.from(`<svg width="${L}" height="${L}"><circle cx="${L / 2}" cy="${L / 2}" r="${L / 2}"/></svg>`);
   const brand = await sharp(await sharp(fs.readFileSync(path.join(ROOT, 'public', 'logo.png'))).resize(L, L).png().toBuffer())
     .composite([{ input: circle, blend: 'dest-in' }])
     .png()
     .toBuffer();
-  layers.push({ input: brand, left: W - P - L + 10, top: H - L - 34 });
+  layers.push({ input: brand, left: W - P - L + 16, top: H - L - 22 });
 
   const svgPng = await sharp(Buffer.from(svg)).png().toBuffer();
   const out = path.join(CARD_DIR, `${o.id || Date.now()}.jpg`);
