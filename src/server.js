@@ -72,7 +72,13 @@ export function startServer() {
       ligadoHa: `${Math.floor((Date.now() - heartbeat.startedAt) / 60000)} min`,
       intervaloSegundos: secs,
       whatsapp: wa.status,
+      whatsappErro: wa.status === 'conectado' ? null : wa.lastDisconnect?.reason || null,
+      proximaTentativa: wa.nextRetryAt ? new Date(wa.nextRetryAt).toLocaleString('pt-BR') : null,
       fila: getQueue().length,
+      postadosHoje: postedToday(),
+      ultimoPost: schedulerState.lastPost ? new Date(schedulerState.lastPost).toLocaleString('pt-BR') : null,
+      porQueNaoPostou: schedulerState.lastReason,
+      ultimoCicloHa: schedulerState.lastTick ? `${Math.round((Date.now() - schedulerState.lastTick) / 1000)} s` : null,
     });
   });
   if (password) app.use(requirePassword(password));

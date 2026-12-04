@@ -19,6 +19,7 @@ async function gql(query, variables = {}) {
       Authorization: `SHA256 Credential=${appId}, Timestamp=${ts}, Signature=${signature}`,
     },
     body: payload,
+    signal: AbortSignal.timeout(30000),
   });
   const json = await res.json();
   if (json.errors?.length) throw new Error(`Shopee API: ${JSON.stringify(json.errors[0])}`);

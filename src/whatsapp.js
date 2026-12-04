@@ -32,7 +32,7 @@ export async function notifyOwner(key, text, { everyMs = 6 * 3600e3 } = {}) {
   if (wa.status !== 'conectado' || !jid) return;
   lastAlert.set(key, Date.now());
   try {
-    await wa.sock.sendMessage(jid, { text: `🤖 *Gabanna Promos*\n\n${text}` });
+    await send(jid, { text: `🤖 *Gabanna Promos*\n\n${text}` });
     console.log(`[aviso] ${key}`);
   } catch (err) {
     console.error('[aviso] não enviou:', err.message);
@@ -55,6 +55,15 @@ const clearFails = () => Object.assign(fails, { network: 0, badSession: 0, repla
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const within = (promise, ms) => Promise.race([promise, sleep(ms)]);
+/** Como `within`, mas dá erro se passar do tempo (para o envio nunca ficar preso para sempre). */
+function withTimeout(promise, ms, what) {
+  let t;
+  return Promise.race([
+    promise,
+    new Promise((_, rej) => { t = setTimeout(() => rej(new Error(`${what}: sem resposta em ${ms / 1000}s`)), ms); }),
+  ]).finally(() => clearTimeout(t));
+}
+const send = (jid, content) => withTimeout(wa.sock.sendMessage(jid, content), 60e3, 'envio');
 const backoff = (n) => Math.min(5000 * 2 ** (n - 1), 120e3);
 
 /**
@@ -73,7 +82,7 @@ async function waVersion() {
     return version;
   };
   const forced = String(process.env.WA_VERSION || '').trim();
-  if (/^d+.d+.d+$/.test(forced)) return use(forced.split('.').map(Number), 'variável WA_VERSION');
+  if (/^\d+\.\d+\.\d+$/.test(forced)) return use(forced.split('.').map(Number), 'variável WA_VERSION');
   if (versionCache && Date.now() - versionCache.at < 3600e3) return use(versionCache.version, 'WhatsApp Web');
 
   const web = await within(fetchLatestWaWebVersion(), 10e3);
@@ -135,7 +144,11 @@ function handleClose(code, paired) {
     return note('O WhatsApp recusou este número (possível bloqueio). Confira no celular antes de tentar de novo');
   }
   if (code === DisconnectReason.connectionReplaced) {
-    if (++fails.replaced > 3) return note('A sessão está aberta em outro lugar. Feche o outro robô e clique em Reconectar');
+    // nunca desiste de vez (senão o robô fica o dia todo sem postar): depois de 3 vezes, tenta a cada 30 min
+    if (++fails.replaced > 3) {
+      note('A sessão está aberta em outro lugar. Feche o outro robô (ex.: o do PC). Nova tentativa em 30 min, ou clique em Reconectar');
+      return retryIn(30 * 60e3);
+    }
     note('Outro robô abriu esta mesma sessão. Nova tentativa em 10 min');
     return retryIn(600e3);
   }
@@ -298,10 +311,10 @@ export async function buildLinkPreview({ text, link, title, image }) {
     }
     // WhatsApp espera JPEG; webp/png da loja são convertidos
     const jpeg = await sharp(buf).resize(1080, 1080, { fit: 'inside', withoutEnlargement: true }).flatten({ background: '#fff' }).jpeg({ quality: 85 }).toBuffer();
-    const { imageMessage } = await prepareWAMessageMedia(
+    const { imageMessage } = await withTimeout(prepareWAMessageMedia(
       { image: jpeg },
       { upload: wa.sock.waUploadToServer, mediaTypeOverride: 'thumbnail-link' },
-    );
+    ), 60e3, 'upload da prévia');
     return {
       'canonical-url': matched,
       'matched-text': matched,
@@ -319,17 +332,17 @@ export async function buildLinkPreview({ text, link, title, image }) {
 export async function sendOffer(jid, text, image, linkPreview = null) {
   if (linkPreview) {
     try {
-      return await wa.sock.sendMessage(jid, { text, linkPreview });
+      return await send(jid, { text, linkPreview });
     } catch (err) {
       console.error('[wpp] falhou enviar com prévia do link, tentando como foto:', err.message);
     }
   }
   if (image) {
     try {
-      return await wa.sock.sendMessage(jid, { image: { url: image }, caption: text });
+      return await send(jid, { image: { url: image }, caption: text });
     } catch (err) {
       console.error('[wpp] falhou enviar imagem, mandando só texto:', err.message);
     }
   }
-  return wa.sock.sendMessage(jid, { text });
+  return send(jid, { text });
 }

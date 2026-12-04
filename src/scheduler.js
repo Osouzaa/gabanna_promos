@@ -16,7 +16,7 @@ let sending = false; // um envio por vez (o automático e o "postar agora" do pa
 let jitter = 1; // variação do intervalo normal, sorteada a cada post
 const startedAt = Date.now();
 let clearedOldWaiting = false;
-export const schedulerState = { lastPost: null, lastSearch: null, lastError: null };
+export const schedulerState = { lastPost: null, lastSearch: null, lastError: null, lastTick: null, lastReason: null };
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const rand = (min, max) => min + Math.random() * (max - min);
@@ -138,6 +138,7 @@ async function sendNext({ force = false, id = null }) {
 async function tick() {
   if (busy) return;
   busy = true;
+  schedulerState.lastTick = Date.now();
   try {
     pruneQueue();
     pruneOld(config.coupons.keepDays);
@@ -152,8 +153,14 @@ async function tick() {
       schedulerState.lastSearch = lastSearch;
       collectShopee().catch((err) => console.error('[shopee]', err.message));
     }
-    if (!sending && inWindow() && Date.now() - lastPost >= intervalMs()) {
+    if (!inWindow()) {
+      schedulerState.lastReason = `fora do horário (${config.posting.startHour}h–${config.posting.endHour}h)`;
+    } else if (!sending && Date.now() - lastPost >= intervalMs()) {
       const r = await postNext();
+      const reason = r.ok ? null : r.reason;
+      // só registra quando o motivo muda (o loop roda a cada segundo)
+      if (reason && reason !== schedulerState.lastReason && reason !== 'Fila vazia') console.log(`[post] não postou: ${reason}`);
+      schedulerState.lastReason = reason;
       // em "receber e já enviar" a fila vazia é normal: só avisa depois de 3h sem nada
       const longIdle = !config.posting.instant || Date.now() - Math.max(lastPost, startedAt) > 3 * 3600e3;
       if (r.reason === 'Fila vazia' && wa.status === 'conectado' && longIdle) {
