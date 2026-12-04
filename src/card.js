@@ -230,8 +230,13 @@ export async function renderCard(o) {
   // marca: logo redonda no canto inferior direito
   const L = 210;
   const circle = Buffer.from(`<svg width="${L}" height="${L}"><circle cx="${L / 2}" cy="${L / 2}" r="${L / 2}"/></svg>`);
-  const brand = await sharp(await sharp(fs.readFileSync(path.join(ROOT, 'public', 'logo.png'))).resize(L, L).png().toBuffer())
+  // contorno caramelo: o fundo da logo é escuro como o do card
+  const ring = Buffer.from(`<svg width="${L}" height="${L}"><circle cx="${L / 2}" cy="${L / 2}" r="${L / 2 - 2}" fill="none" stroke="#d6a66b" stroke-width="4"/></svg>`);
+  const brand = await sharp(await sharp(await sharp(fs.readFileSync(path.join(ROOT, 'public', 'logo.png'))).resize(L, L, { kernel: 'lanczos3' }).png().toBuffer())
     .composite([{ input: circle, blend: 'dest-in' }])
+    .png()
+    .toBuffer())
+    .composite([{ input: ring }])
     .png()
     .toBuffer();
   layers.push({ input: brand, left: W - P - L + 16, top: H - L - 22 });
