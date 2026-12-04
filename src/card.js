@@ -1,5 +1,5 @@
-// Gera a imagem da oferta ("card"): foto do produto + título, preço, % OFF e cupom.
-// Vai como foto do post; o texto com o link continua na legenda (clicável).
+// Gera a imagem da oferta ("card"): foto do produto + nome do produto, selo da loja e % OFF.
+// Descrição, preço e cupom ficam só na mensagem (o texto com o link continua na legenda, clicável).
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
@@ -123,21 +123,12 @@ export async function renderCard(o) {
       <text x="85" y="90" text-anchor="middle" font-family="${FONT}" font-size="20" font-weight="700" letter-spacing="3" fill="#5a3520">OFF</text></g>`);
   }
 
-  // título (largura limitada para não bater na logo)
-  for (const line of wrap(o.title || 'Oferta', 40, W - P * 2 - 220, 2)) {
+  // nome do produto (largura limitada para não bater na logo)
+  for (const line of wrap(o.title || 'Oferta', 40, W - P * 2 - 220, 3)) {
     parts.push(`<text x="${P}" y="${y}" font-family="${FONT}" font-size="40" font-weight="700" fill="#f2e4d4">${xml(line)}</text>`);
     y += 50;
   }
 
-  // cupom
-  if (o.coupon) {
-    const code = noEmoji(o.coupon).toUpperCase().slice(0, 22);
-    const cw = code.length * 25 + 230;
-    const cy = H - 100;
-    parts.push(`<rect x="${P}" y="${cy}" width="${cw}" height="64" rx="18" fill="rgba(214,166,107,.12)" stroke="#d6a66b" stroke-width="3" stroke-dasharray="12 8"/>
-      <text x="${P + 28}" y="${cy + 46}" font-family="${FONT}" font-size="26" font-weight="600" fill="#d6a66b">CUPOM</text>
-      <text x="${P + 150}" y="${cy + 47}" font-family="'Cascadia Code', Consolas, 'DejaVu Sans Mono', monospace" font-size="36" font-weight="700" letter-spacing="2" fill="#f2e4d4">${xml(code)}</text>`);
-  }
 
   // Fundo Gabanna Promos: café com brilho caramelo, anéis e estrelinhas da logo ao fundo e
   // moldura branca para a foto (fotos do ML costumam ter fundo branco). A logo entra no
@@ -204,12 +195,35 @@ export async function renderCard(o) {
   return out;
 }
 
+/** Linha que parece chamada de anúncio ("MENOR PREÇO NESSA LAVADORA"): quase tudo maiúsculo. */
+function isHook(line) {
+  const letters = noEmoji(line).replace(/[^\p{L}]/gu, '');
+  if (letters.length < 4) return true;
+  const upper = letters.replace(/[^\p{Lu}]/gu, '').length;
+  return upper / letters.length > 0.7;
+}
+
+/**
+ * Nome do produto para a foto. Ordem: nome lido na página da loja → título da oferta, a não ser
+ * que seja só a chamada; aí procura no texto a primeira linha com cara de nome de produto.
+ */
+export function productName(offer) {
+  if (offer.productName) return offer.productName;
+  const title = offer.title || '';
+  if (!offer.clone || !isHook(title) || !offer.text) return title;
+  const candidate = offer.text
+    .split(/\r?\n/)
+    .map((l) => l.replace(/[*_~]/g, '').trim())
+    .find((l) => l && !/https?:\/\//.test(l) && !/R\$\s*\d|\d+,\d{2}/.test(l) && !/cupo[mn]/i.test(l) && !/^(loja|link|compre|de|por)\b/i.test(l) && !isHook(l));
+  return candidate || title;
+}
+
 /** Dados do card a partir de uma oferta da fila (manual, Shopee ou copiada de grupo). */
 export function cardData(offer) {
   const fromText = offer.text ? pricesFromText(offer.text) : {};
   return {
     id: offer.id,
-    title: offer.title,
+    title: productName(offer),
     store: offer.store,
     price: offer.price ?? fromText.price ?? null,
     oldPrice: offer.oldPrice ?? fromText.oldPrice ?? null,

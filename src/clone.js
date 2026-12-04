@@ -133,6 +133,7 @@ async function convert(url, hint = '') {
           key: `ml:${r.itemId}`,
           store: 'Mercado Livre',
           image: r.image,
+          productTitle: r.title || null, // nome do produto na página do ML (vai na foto)
           mismatch: r.mismatch ? `O link abre outro produto: "${r.productText}"` : null,
         }
       );
@@ -272,6 +273,7 @@ export async function handleMessage(sock, msg) {
     key: first.key,
     store: first.store,
     title: title.slice(0, 120),
+    productName: first.productTitle || null,
     text: newText,
     imagePath,
     imageUrl: imagePath ? null : first.image || null, // foto da vitrine do ML, se a mensagem veio sem
