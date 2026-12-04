@@ -1,5 +1,5 @@
-// Gera a imagem da oferta ("card"): foto do produto + nome do produto, selo da loja e % OFF.
-// Descrição, preço e cupom ficam só na mensagem (o texto com o link continua na legenda, clicável).
+// Gera a imagem da oferta ("card"): foto do produto, selo da loja, % OFF, preço e cupom.
+// Nome e descrição do produto ficam só na mensagem (o texto com o link continua na legenda, clicável).
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
@@ -148,7 +148,6 @@ export async function renderCard(o) {
   const store = o.store || 'Oferta';
 
   const P = 64; // margem
-  let y = PHOTO_H + 56;
   const parts = [];
 
   // selo da loja, em cima da foto
@@ -166,10 +165,24 @@ export async function renderCard(o) {
       <text x="85" y="90" text-anchor="middle" font-family="${FONT}" font-size="20" font-weight="700" letter-spacing="3" fill="#5a3520">OFF</text></g></svg>`);
   }
 
-  // nome do produto (largura limitada para não bater na logo)
-  for (const line of wrap(o.title || 'Oferta', 40, W - P * 2 - 220, 3)) {
-    parts.push(`<text x="${P}" y="${y}" font-family="${FONT}" font-size="40" font-weight="700" fill="#f2e4d4">${xml(line)}</text>`);
-    y += 50;
+  // preço e cupom (o nome e a descrição do produto ficam só na mensagem)
+  const coupon = o.coupon ? noEmoji(o.coupon).toUpperCase().slice(0, 18) : null;
+  const pos = oldPrice
+    ? coupon ? { old: 914, price: 984, coupon: 1004 } : { old: 935, price: 1012 }
+    : coupon ? { price: 950, coupon: 972 } : { price: 995 };
+  if (oldPrice) {
+    const de = `De ${brl(oldPrice)}`;
+    parts.push(`<text x="${P}" y="${pos.old}" font-family="${FONT}" font-size="30" font-weight="500" fill="#c9a98a">${xml(de)}</text>
+      <line x1="${P + 46}" y1="${pos.old - 10}" x2="${P + 46 + (de.length - 3) * 15}" y2="${pos.old - 10}" stroke="#c9a98a" stroke-width="3"/>`);
+  }
+  if (price) {
+    parts.push(`<text x="${P}" y="${pos.price}" font-family="${FONT}" font-weight="800" fill="#f2e4d4"><tspan font-size="34" font-weight="600" fill="#d6a66b">Por</tspan><tspan dx="12" font-size="68">${xml(brl(price))}</tspan></text>`);
+  }
+  if (coupon) {
+    const cw = coupon.length * 23 + 190;
+    parts.push(`<rect x="${P}" y="${pos.coupon}" width="${cw}" height="56" rx="16" fill="rgba(214,166,107,.12)" stroke="#d6a66b" stroke-width="3" stroke-dasharray="12 8"/>
+      <text x="${P + 24}" y="${pos.coupon + 39}" font-family="${FONT}" font-size="24" font-weight="600" fill="#d6a66b">CUPOM</text>
+      <text x="${P + 132}" y="${pos.coupon + 40}" font-family="'Cascadia Code', Consolas, 'DejaVu Sans Mono', monospace" font-size="32" font-weight="700" letter-spacing="2" fill="#f2e4d4">${xml(coupon)}</text>`);
   }
 
 
