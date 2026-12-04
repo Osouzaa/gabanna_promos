@@ -310,7 +310,7 @@ export async function buildLinkPreview({ text, link, title, image }) {
       buf = fs.readFileSync(image);
     }
     // WhatsApp espera JPEG; webp/png da loja são convertidos
-    const jpeg = await sharp(buf).resize(1080, 1080, { fit: 'inside', withoutEnlargement: true }).flatten({ background: '#fff' }).jpeg({ quality: 85 }).toBuffer();
+    const jpeg = await sharp(buf).resize(1080, 1080, { fit: 'inside', withoutEnlargement: true }).flatten({ background: '#fff' }).jpeg({ quality: 92 }).toBuffer();
     const { imageMessage } = await withTimeout(prepareWAMessageMedia(
       { image: jpeg },
       { upload: wa.sock.waUploadToServer, mediaTypeOverride: 'thumbnail-link' },

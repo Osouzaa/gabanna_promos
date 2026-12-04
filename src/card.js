@@ -7,9 +7,9 @@ import { ROOT, DATA_DIR } from './paths.js';
 
 const W = 1080;
 const H = 1080;
-const PHOTO_H = 830; // altura da parte de cima (foto); textos começam abaixo
+const PHOTO_H = 868; // altura da parte de cima (foto); textos começam abaixo
 // moldura branca da foto: abaixo do selo da loja e encostando no selo de desconto (efeito adesivo)
-const FRAME = { x: 56, y: 118, w: W - 112, h: PHOTO_H - 118 - 12 };
+const FRAME = { x: 36, y: 112, w: W - 72, h: PHOTO_H - 112 - 8 };
 const CARD_DIR = path.join(DATA_DIR, 'cards');
 fs.mkdirSync(CARD_DIR, { recursive: true });
 // cards só existem durante um post; os que sobraram de uma execução anterior podem ir embora
@@ -96,6 +96,48 @@ async function loadPhoto(src) {
 }
 
 /**
+ * Foto ocupando a moldura inteira, sem cortar o produto:
+ * - foto de loja com fundo branco: corta o branco em volta e amplia o produto até as bordas;
+ * - foto com fundo (ambiente, banner): se o formato for parecido com a moldura, preenche tudo
+ *   (corte pequeno nas bordas); senão mostra inteira sobre uma cópia desfocada dela mesma.
+ * Cantos arredondados como a moldura.
+ */
+async function fillFrame(buf) {
+  const { w, h } = FRAME;
+  const base = await sharp(buf).rotate().flatten({ background: '#fff' }).png().toBuffer();
+  const meta = await sharp(base).metadata();
+
+  let trimmed = null;
+  try {
+    const t = await sharp(base).trim({ background: '#ffffff', threshold: 18 }).png().toBuffer({ resolveWithObject: true });
+    // só conta como "fundo branco" se tirou uma borda de verdade
+    if (t.info.width < meta.width * 0.97 || t.info.height < meta.height * 0.97) trimmed = t.data;
+  } catch {}
+
+  let img;
+  if (trimmed) {
+    const pad = 28; // respiro mínimo para o produto não encostar nos cantos arredondados
+    const fg = await sharp(trimmed).resize(w - pad * 2, h - pad * 2, { fit: 'inside', kernel: 'lanczos3' }).png().toBuffer();
+    const fm = await sharp(fg).metadata();
+    img = sharp({ create: { width: w, height: h, channels: 3, background: '#ffffff' } })
+      .composite([{ input: fg, left: Math.round((w - fm.width) / 2), top: Math.round((h - fm.height) / 2) }]);
+  } else {
+    const ratio = meta.width / meta.height / (w / h);
+    if (ratio > 0.85 && ratio < 1.18) {
+      img = sharp(base).resize(w, h, { fit: 'cover', position: 'attention', kernel: 'lanczos3' });
+    } else {
+      const back = await sharp(base).resize(w, h, { fit: 'cover' }).blur(40).modulate({ brightness: 0.9 }).png().toBuffer();
+      const fg = await sharp(base).resize(w, h, { fit: 'inside', kernel: 'lanczos3' }).png().toBuffer();
+      const fm = await sharp(fg).metadata();
+      img = sharp(back).composite([{ input: fg, left: Math.round((w - fm.width) / 2), top: Math.round((h - fm.height) / 2) }]);
+    }
+  }
+  const mask = Buffer.from(`<svg width="${w}" height="${h}"><rect width="${w}" height="${h}" rx="34"/></svg>`);
+  const flat = await img.png().toBuffer();
+  return sharp(flat).ensureAlpha().composite([{ input: mask, blend: 'dest-in' }]).png().toBuffer();
+}
+
+/**
  * Desenha o card e devolve o caminho do JPG.
  * o = { id, title, store, price, oldPrice, discount, coupon, photo }
  */
@@ -106,7 +148,7 @@ export async function renderCard(o) {
   const store = o.store || 'Oferta';
 
   const P = 64; // margem
-  let y = PHOTO_H + 62;
+  let y = PHOTO_H + 56;
   const parts = [];
 
   // selo da loja, em cima da foto
@@ -115,12 +157,13 @@ export async function renderCard(o) {
   parts.push(`<rect x="${P - 24}" y="40" width="${chipW}" height="56" rx="28" fill="${STORE_COLOR[store] || '#0f172a'}" stroke="rgba(0,0,0,.08)"/>
     <text x="${P - 24 + chipW / 2}" y="77" text-anchor="middle" font-family="${FONT}" font-size="24" font-weight="800" letter-spacing="1.5" fill="${STORE_INK[store] || '#fff'}">${xml(storeLabel)}</text>`);
 
-  // selo de desconto, canto superior direito
+  // selo de desconto, canto superior direito (desenhado por cima da foto, efeito adesivo)
+  let badge = null;
   if (discount >= 5) {
-    parts.push(`<g transform="translate(${W - 64 - 170}, 32)">
+    badge = (`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><g transform="translate(${W - 64 - 170}, 32)">
       <rect width="170" height="104" rx="26" fill="#d6a66b"/>
       <text x="85" y="62" text-anchor="middle" font-family="${FONT}" font-size="50" font-weight="800" fill="#3b1f14">-${discount}%</text>
-      <text x="85" y="90" text-anchor="middle" font-family="${FONT}" font-size="20" font-weight="700" letter-spacing="3" fill="#5a3520">OFF</text></g>`);
+      <text x="85" y="90" text-anchor="middle" font-family="${FONT}" font-size="20" font-weight="700" letter-spacing="3" fill="#5a3520">OFF</text></g></svg>`);
   }
 
   // nome do produto (largura limitada para não bater na logo)
@@ -155,13 +198,7 @@ export async function renderCard(o) {
   const photo = await loadPhoto(o.photo);
   if (photo) {
     try {
-      // foto dentro da moldura branca, com respiro nas bordas
-      const pad = 20;
-      const boxW = FRAME.w - pad * 2;
-      const boxH = FRAME.h - pad * 2;
-      const img = await sharp(photo).resize(boxW, boxH, { fit: 'inside' }).flatten({ background: '#fff' }).png().toBuffer();
-      const meta = await sharp(img).metadata();
-      layers.push({ input: img, left: Math.round(FRAME.x + pad + (boxW - meta.width) / 2), top: Math.round(FRAME.y + pad + (boxH - meta.height) / 2) });
+      layers.push({ input: await fillFrame(photo), left: FRAME.x, top: FRAME.y });
     } catch (err) {
       console.error('[card] foto inválida:', err.message);
     }
@@ -185,12 +222,13 @@ export async function renderCard(o) {
     .png()
     .toBuffer();
   layers.push({ input: brand, left: W - P - L + 16, top: H - L - 22 });
+  if (badge) layers.push({ input: Buffer.from(badge), left: 0, top: 0 });
 
   const svgPng = await sharp(Buffer.from(svg)).png().toBuffer();
   const out = path.join(CARD_DIR, `${o.id || Date.now()}.jpg`);
   await sharp(svgPng)
     .composite(layers)
-    .jpeg({ quality: 88, mozjpeg: true })
+    .jpeg({ quality: 93, mozjpeg: true, chromaSubsampling: '4:4:4' })
     .toFile(out);
   return out;
 }
