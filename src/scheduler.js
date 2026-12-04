@@ -108,7 +108,8 @@ async function sendNext({ force = false, id = null }) {
   const { image, card } = await offerImage(offer, config.message.card);
   // "preview": imagem como prévia do link (não enche a galeria); "photo": manda como foto
   const preview = config.message.imageMode !== 'photo'
-    ? await buildLinkPreview({ text, link: offer.link, title: offer.title, image })
+    // sem título na prévia: a descrição já vai na mensagem (senão aparece duas vezes)
+    ? await buildLinkPreview({ text, link: offer.link, title: '', image })
     : null;
   let sent = 0;
   for (const [i, jid] of p.groups.entries()) {
