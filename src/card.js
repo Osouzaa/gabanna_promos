@@ -292,15 +292,18 @@ export function cardData(offer) {
 
 /**
  * Imagem que vai no post. Com `message.card` ligado, gera o card; se não tiver preço
- * (não dá para montar um card útil) ou der erro, usa a foto original.
+ * (não dá para montar um card útil) ou der erro, usa a foto original. Sem foto do produto
+ * não gera card (nunca vai a logo no lugar do produto).
  */
 export async function offerImage(offer, enabled = true) {
   const original = offer.imagePath || offer.imageUrl || null;
   if (!enabled) return { image: original, card: null };
   const data = cardData(offer);
   if (!data.price) return { image: original, card: null };
+  const photo = await loadPhoto(data.photo);
+  if (!photo) return { image: null, card: null };
   try {
-    const card = await renderCard(data);
+    const card = await renderCard({ ...data, photo });
     return { image: card, card };
   } catch (err) {
     console.error('[card] não gerou o card:', err.message);

@@ -141,7 +141,8 @@ export function featuredProduct(html, hint = '') {
   const title = ogTitle.replace(/\s-\sR\$\s*[\d.,]+\s*$/, '').trim() || null;
   const info = {
     title,
-    image: metaContent(html, 'og:image'),
+    // "-F" é a versão grande da foto (1200 px); o og:image vem na miniatura de 250 px
+    image: metaContent(html, 'og:image')?.replace(/(mlstatic\.com\/D_.+)-[A-Z](\.(?:webp|jpg))$/, '$1-F$2') || null,
     price: priceMatch ? Number(priceMatch[1].replace(/[^\d,]/g, '').replace(',', '.')) : null,
   };
 
@@ -204,7 +205,7 @@ function cardDetails(block) {
     discount: discount || null,
     installments: inst ? { count: Number(inst[1]), value: Number(inst[3]), noInterest: inst[2] === 'true' } : null,
     couponPrice,
-    image: pic ? `https://http2.mlstatic.com/D_NQ_NP_${pic}-O.webp` : null,
+    image: pic ? `https://http2.mlstatic.com/D_NQ_NP_${pic}-F.webp` : null,
   };
 }
 
@@ -221,6 +222,17 @@ function mostRepeatedProduct(text) {
   let best = null;
   for (const f of found.values()) if (!best || f.count > best.count) best = f;
   return best?.url || null;
+}
+
+/**
+ * Foto do produto lida na vitrine que o seu meli.la abre (a página do produto o ML não deixa ler).
+ * Só devolve se o destaque for o mesmo produto.
+ */
+export async function productPhoto(link, itemId) {
+  const { final, html } = await resolvePage(link);
+  if (!html || !isSocial(final)) return null;
+  const f = featuredProduct(html);
+  return f && extractItemId(f.url) === itemId ? f.image : null;
 }
 
 /** Ex.: MLB-1234567890 ou /p/MLB12345 → "MLB1234567890" */

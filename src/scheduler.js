@@ -1,9 +1,10 @@
 // Loop automático: busca ofertas e posta respeitando horário, intervalo e limite diário.
+import fs from 'node:fs';
 import { config } from './config.js';
 import { nextOffer, getOffer, markPosted, postedToday, pruneQueue, pruneOld, updateOffer, retryWaitingLinks, isExpired, inFlight } from './db.js';
 import { filters } from './filters.js';
 import { generateMeliLink, geradorStatus, gerador } from './sources/mlgerador.js';
-import { ml } from './sources/mercadolivre.js';
+import { ml, productPhoto } from './sources/mercadolivre.js';
 import { collectShopee } from './sources/shopee.js';
 import { wa, sendOffer, buildLinkPreview, notifyOwner } from './whatsapp.js';
 import { formatOffer } from './format.js';
@@ -50,6 +51,20 @@ export async function ensureMeliLink(offer) {
     notifyOwner('gerador', `⚠️ O gerador de links do Mercado Livre falhou: ${err.message}.\n\nAs ofertas do ML estão saindo com o link padrão. Se a sessão expirou, abra o painel → Configurações → Mercado Livre e cole o cURL do createLink de novo.`);
     return fallbackLink(offer, err.message);
   }
+}
+
+/** Oferta do ML sem foto (a mensagem do grupo veio sem): busca a foto do produto pelo seu meli.la. */
+async function ensurePhoto(offer) {
+  const hasPhoto = offer.imageUrl || (offer.imagePath && fs.existsSync(offer.imagePath));
+  if (hasPhoto || offer.store !== 'Mercado Livre' || !isMeliLa(offer.link)) return offer;
+  try {
+    const imageUrl = await productPhoto(offer.link, offer.key?.replace(/^ml:/, ''));
+    if (imageUrl) return updateOffer(offer.id, { imagePath: null, imageUrl }) || offer;
+    console.log(`[post] sem foto do produto: "${offer.title.slice(0, 40)}"`);
+  } catch (err) {
+    console.error('[post] não buscou a foto:', err.message);
+  }
+  return offer;
 }
 
 /** Link padrão com a identificação ATUAL (a oferta pode ter entrado na fila com uma etiqueta antiga). */
@@ -102,14 +117,16 @@ async function sendNext({ force = false, id = null }) {
   const next = id ? getOffer(id) : nextOffer(queueMode());
   if (!next) return { ok: false, reason: id ? 'Essa oferta não está mais na fila' : 'Fila vazia' };
   inFlight.add(next.id);
-  const offer = await ensureMeliLink(next); // meli.la oficial, ou link padrão se o gerador falhar
+  // meli.la oficial (ou link padrão se o gerador falhar) e foto do produto
+  const offer = await ensurePhoto(await ensureMeliLink(next));
 
   const text = formatOffer(offer);
   const { image, card } = await offerImage(offer, config.message.card);
   // "preview": imagem como prévia do link (não enche a galeria); "photo": manda como foto
   const preview = config.message.imageMode !== 'photo'
-    // sem título na prévia: a descrição já vai na mensagem (senão aparece duas vezes)
-    ? await buildLinkPreview({ text, link: offer.link, title: '', image })
+    // título curto e fixo: com título vazio o WhatsApp não desenha a prévia (sai sem foto),
+    // e com o nome do produto a descrição aparece duas vezes
+    ? await buildLinkPreview({ text, link: offer.link, title: 'Gabanna Promos', image })
     : null;
   let sent = 0;
   for (const [i, jid] of p.groups.entries()) {
