@@ -96,10 +96,9 @@ async function loadPhoto(src) {
 }
 
 /**
- * Foto ocupando a moldura inteira, sem cortar o produto:
+ * Foto ocupando a moldura inteira, sem fundo desfocado:
  * - foto de loja com fundo branco: corta o branco em volta e amplia o produto até as bordas;
- * - foto com fundo (ambiente, banner): se o formato for parecido com a moldura, preenche tudo
- *   (corte pequeno nas bordas); senão mostra inteira sobre uma cópia desfocada dela mesma.
+ * - foto com fundo (ambiente, banner): preenche a moldura inteira, cortando o que sobrar.
  * Cantos arredondados como a moldura.
  */
 async function fillFrame(buf) {
@@ -122,15 +121,7 @@ async function fillFrame(buf) {
     img = sharp({ create: { width: w, height: h, channels: 3, background: '#ffffff' } })
       .composite([{ input: fg, left: Math.round((w - fm.width) / 2), top: Math.round((h - fm.height) / 2) }]);
   } else {
-    const ratio = meta.width / meta.height / (w / h);
-    if (ratio > 0.85 && ratio < 1.18) {
-      img = sharp(base).resize(w, h, { fit: 'cover', position: 'attention', kernel: 'lanczos3' });
-    } else {
-      const back = await sharp(base).resize(w, h, { fit: 'cover' }).blur(40).modulate({ brightness: 0.9 }).png().toBuffer();
-      const fg = await sharp(base).resize(w, h, { fit: 'inside', kernel: 'lanczos3' }).png().toBuffer();
-      const fm = await sharp(fg).metadata();
-      img = sharp(back).composite([{ input: fg, left: Math.round((w - fm.width) / 2), top: Math.round((h - fm.height) / 2) }]);
-    }
+    img = sharp(base).resize(w, h, { fit: 'cover', position: 'attention', kernel: 'lanczos3' });
   }
   const mask = Buffer.from(`<svg width="${w}" height="${h}"><rect width="${w}" height="${h}" rx="34"/></svg>`);
   const flat = await img.png().toBuffer();
