@@ -171,7 +171,9 @@ async function tick() {
       schedulerState.lastSearch = lastSearch;
       collectShopee().catch((err) => console.error('[shopee]', err.message));
     }
-    if (!inWindow()) {
+    if (config.posting.paused) {
+      schedulerState.lastReason = 'postagem automática pausada (painel ou controle pelo WhatsApp)';
+    } else if (!inWindow()) {
       schedulerState.lastReason = `fora do horário (${config.posting.startHour}h–${config.posting.endHour}h)`;
     } else if (!sending && Date.now() - lastPost >= intervalMs()) {
       const r = await postNext();

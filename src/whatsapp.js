@@ -198,10 +198,11 @@ export async function connectWhatsApp() {
       }
     });
     sock.ev.on('messages.upsert', async ({ messages, type }) => {
-      if (mine !== generation || type !== 'notify' || !messageHandler) return;
+      // 'append' também chega: mensagens que você manda do celular do robô (controle remoto)
+      if (mine !== generation || !['notify', 'append'].includes(type) || !messageHandler) return;
       for (const msg of messages) {
         try {
-          await messageHandler(sock, msg);
+          await messageHandler(sock, msg, type);
         } catch (err) {
           console.error('[wpp] erro processando mensagem:', err.message);
         }
@@ -327,6 +328,12 @@ export async function buildLinkPreview({ text, link, title, image }) {
     console.error('[wpp] não montou a prévia do link:', err.message);
     return null;
   }
+}
+
+/** Mensagem de texto simples (respostas do controle remoto). Retorna a mensagem enviada. */
+export function sendText(jid, text) {
+  if (wa.status !== 'conectado' || !wa.sock) throw new Error('WhatsApp desconectado');
+  return send(jid, { text });
 }
 
 export async function sendOffer(jid, text, image, linkPreview = null) {

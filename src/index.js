@@ -3,6 +3,7 @@ import { connectWhatsApp, stopWhatsApp, onMessage, wa } from './whatsapp.js';
 import { startScheduler, stopScheduler } from './scheduler.js';
 import { startServer } from './server.js';
 import { handleMessage, MEDIA_DIR } from './clone.js';
+import { handleRemote } from './remote.js';
 import { learnMyParams } from './sources/mercadolivre.js';
 import { cleanOrphanMedia, save, getQueue } from './db.js';
 import { startHeartbeat, stopHeartbeat } from './heartbeat.js';
@@ -14,7 +15,11 @@ console.log(`[robo] iniciando (fuso ${config.timezone}, agora ${new Date().toLoc
 cleanOrphanMedia(MEDIA_DIR);
 const server = await startServer();
 await learnMyParams();
-onMessage(handleMessage);
+// grupo de controle primeiro (comandos e links seus); o resto segue para a cópia de ofertas
+onMessage(async (sock, msg, type) => {
+  if (await handleRemote(sock, msg)) return;
+  await handleMessage(sock, msg, type);
+});
 await connectWhatsApp();
 startScheduler();
 startHeartbeat(() => `WhatsApp ${wa.status} · ${getQueue().length} na fila`);

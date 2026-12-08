@@ -5,7 +5,7 @@ import { config } from './config.js';
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const brl = (n) => Number(n).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
-export const FILTER_DEFAULTS = { blockWords: [], minPrice: 0, maxPrice: 0, minDiscount: 0, onlyWithCoupon: false, priority: 'recent' };
+export const FILTER_DEFAULTS = { blockWords: [], requireWords: [], minPrice: 0, maxPrice: 0, minDiscount: 0, onlyWithCoupon: false, priority: 'recent' };
 
 export function filters() {
   return { ...FILTER_DEFAULTS, ...(config.filters || {}) };
@@ -21,6 +21,13 @@ export function checkFilters(o) {
   for (const w of f.blockWords) {
     const word = norm(w).replace(/[^a-z0-9]+/g, ' ').trim();
     if (word && haystack.includes(` ${word} `)) return `Filtro: contém "${w}"`;
+  }
+  if (f.requireWords?.length) {
+    const hit = f.requireWords.some((w) => {
+      const word = norm(w).replace(/[^a-z0-9]+/g, ' ').trim();
+      return word && haystack.includes(` ${word} `);
+    });
+    if (!hit) return `Filtro: não tem nenhuma das palavras obrigatórias (${f.requireWords.slice(0, 3).join(', ')}${f.requireWords.length > 3 ? '...' : ''})`;
   }
   if (f.minPrice > 0 && o.price && o.price < f.minPrice) return `Filtro: preço ${brl(o.price)} abaixo do mínimo ${brl(f.minPrice)}`;
   if (f.maxPrice > 0 && o.price && o.price > f.maxPrice) return `Filtro: preço ${brl(o.price)} acima do máximo ${brl(f.maxPrice)}`;

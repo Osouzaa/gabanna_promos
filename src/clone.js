@@ -6,6 +6,7 @@ import { config } from './config.js';
 import { DATA_DIR } from './paths.js';
 import { enqueue, wasSeenRecently, recordCoupon, addBlocked, isExpired } from './db.js';
 import { checkFilters } from './filters.js';
+import { applyCouponRules } from './coupons.js';
 import { pricesFromText } from './card.js';
 import { isMlUrl, toMyMlLink } from './sources/mercadolivre.js';
 import { detectStore, convertOtherStore } from './sources/manual.js';
@@ -196,9 +197,9 @@ function rememberSender(msg) {
   if (recentSenders.size > 50) recentSenders.delete([...recentSenders.values()].sort((a, b) => a.at - b.at)[0].id);
 }
 
-export async function handleMessage(sock, msg) {
+export async function handleMessage(sock, msg, type = 'notify') {
   const jid = msg.key.remoteJid;
-  if (!config.clone.sourceGroups.includes(jid) || msg.key.fromMe) return;
+  if (type !== 'notify' || !config.clone.sourceGroups.includes(jid) || msg.key.fromMe) return;
   const content = normalizeMessageContent(msg.message);
   const text = getText(content);
   const urls = [...new Set((text.match(URL_RE) || []).map(cleanUrl))];
@@ -262,11 +263,17 @@ export async function handleMessage(sock, msg) {
     }
   }
 
+  // Cupons: os de outros afiliados viram o seu; os proibidos saem da mensagem.
+  const seenCoupons = extractCoupons(newText);
+  const rules = applyCouponRules(newText, first.store);
+  newText = rules.text;
+  for (const c of rules.changes) console.log(`[clone] cupom ${c.code} ${c.action === 'replace' ? `trocado por ${c.to}` : 'apagado da mensagem'}`);
   const coupons = extractCoupons(newText);
   // Uma oferta por mensagem vira o formato padrão; mensagens com vários produtos ficam como vieram.
   if (converted === 1) newText = buildPost(newText, { link: first.link, store: first.store, coupons }) || newText;
   const title = newText.split('\n').find((l) => l.trim() && !/https?:\/\//.test(l))?.replace(/[*_~]/g, '').trim() || 'Oferta';
-  for (const code of coupons) recordCoupon({ code, store: first.store, title: title.slice(0, 120), link: first.link });
+  // anota os cupons como vieram no grupo (para você marcar no painel de quem é cada um)
+  for (const code of seenCoupons) recordCoupon({ code, store: first.store, title: title.slice(0, 120), link: first.link });
 
   const { price, oldPrice } = pricesFromText(newText);
   const offer = {
@@ -282,6 +289,7 @@ export async function handleMessage(sock, msg) {
     sourceGroup: jid, // de qual grupo veio (relatório)
     receivedAt,
     coupon: coupons[0] || null,
+    couponChanges: rules.changes.length ? rules.changes : undefined,
     price,
     discountPct: price && oldPrice ? Math.round((1 - price / oldPrice) * 100) : null,
     clone: true,

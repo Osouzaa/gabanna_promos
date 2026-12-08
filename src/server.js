@@ -12,6 +12,8 @@ import {
 } from './db.js';
 import { filters } from './filters.js';
 import { buildReport } from './report.js';
+import { couponRules, couponKind, cleanCode, COUPON_STORES } from './coupons.js';
+import { remoteConfig, remoteState } from './remote.js';
 
 // nomes dos grupos para o relatório (consultar o WhatsApp a cada pedido é pesado)
 let groupsCache = { at: 0, list: [] };
@@ -23,7 +25,7 @@ async function cachedGroups() {
   return groupsCache.list;
 }
 import { addManual, linkInfo } from './sources/manual.js';
-import { collectShopee } from './sources/shopee.js';
+import { collectShopee, shopeeShortLink } from './sources/shopee.js';
 import { postNext, schedulerState, queueMode } from './scheduler.js';
 import { formatOffer } from './format.js';
 import { cloneStats, MEDIA_DIR, recentSenders } from './clone.js';
@@ -103,6 +105,10 @@ export function startServer() {
       gerador: geradorStatus(), // só status e conta; o login nunca sai do arquivo
       waitingLink: getQueue().filter((q) => q.waitingLink).length,
       blockedCount: getBlocked().length,
+      remote: { ...remoteConfig(), state: remoteState },
+      couponRules: couponRules(),
+      filters: filters(),
+      stores: { shopee: { enabled: !!config.shopee.enabled, configured: !!(config.shopee.appId && config.shopee.secret) }, amazon: { tag: config.amazon.tag || '' } },
     });
   });
 
@@ -128,11 +134,12 @@ export function startServer() {
   app.post('/api/groups', (req, res) => {
     const groups = Array.isArray(req.body.groups) ? req.body.groups : [];
     const sources = Array.isArray(req.body.sourceGroups) ? req.body.sourceGroups : [];
-    // um grupo não pode ser fonte e destino ao mesmo tempo (viraria um loop)
-    config.posting.groups = groups.filter((g) => !sources.includes(g));
-    config.clone.sourceGroups = sources;
+    // um grupo não pode ser fonte e destino ao mesmo tempo (viraria um loop), nem o grupo de controle
+    const ctl = remoteConfig().group;
+    config.posting.groups = groups.filter((g) => !sources.includes(g) && g !== ctl);
+    config.clone.sourceGroups = sources.filter((g) => g !== ctl);
     saveConfig();
-    res.json({ ok: true, groups: config.posting.groups, sourceGroups: sources });
+    res.json({ ok: true, groups: config.posting.groups, sourceGroups: config.clone.sourceGroups });
   });
 
   // Mercado Livre: salva seu link de exemplo e aprende seus parâmetros de afiliado.
@@ -249,11 +256,11 @@ export function startServer() {
       const x = Number(String(v ?? 0).replace(',', '.'));
       return Number.isFinite(x) && x >= 0 && x <= max ? x : null;
     };
+    const words = (v) =>
+      [...new Set((Array.isArray(v) ? v : String(v || '').split(/[\n,]/)).map((w) => String(w).trim()).filter(Boolean))].slice(0, 200);
     const next = {
-      blockWords: (Array.isArray(b.blockWords) ? b.blockWords : String(b.blockWords || '').split(/[\n,]/))
-        .map((w) => String(w).trim())
-        .filter(Boolean)
-        .slice(0, 200),
+      blockWords: words(b.blockWords),
+      requireWords: words(b.requireWords),
       minPrice: n(b.minPrice, 1e6),
       maxPrice: n(b.maxPrice, 1e6),
       minDiscount: n(b.minDiscount, 99),
@@ -380,7 +387,121 @@ export function startServer() {
     res.json({ ok: true, allowed: config.clone.sourceSenders });
   });
 
-  app.get('/api/coupons', (_req, res) => res.json(getCoupons()));
+  // ---- Regras de cupom: seu cupom por loja, cupons de outros afiliados (trocar) e proibidos (apagar)
+  const codeList = (v) => [...new Set((Array.isArray(v) ? v : String(v || '').split(/[\n,]/)).map(cleanCode).filter((c) => c.length >= 3))].slice(0, 300);
+  app.get('/api/coupon-rules', (_req, res) => res.json({ ...couponRules(), stores: COUPON_STORES }));
+  app.post('/api/coupon-rules', (req, res) => {
+    const b = req.body || {};
+    const mine = {};
+    for (const s of COUPON_STORES) mine[s] = cleanCode(b.mine?.[s]);
+    const replace = codeList(b.replace);
+    const remove = codeList(b.remove).filter((c) => !replace.includes(c));
+    const own = Object.values(mine).filter(Boolean);
+    if (own.some((c) => replace.includes(c) || remove.includes(c))) return res.status(400).json({ error: 'Seu próprio cupom não pode estar na lista de troca nem na de proibidos' });
+    config.couponRules = { mine, replace, remove };
+    saveConfig();
+    res.json({ ok: true, rules: config.couponRules });
+  });
+  // Botões da lista "Cupons encontrados": marca um código como de outro afiliado, proibido ou público.
+  app.post('/api/coupons/:code/kind', (req, res) => {
+    const code = cleanCode(req.params.code);
+    const kind = req.body?.kind;
+    if (!code || !['replace', 'remove', 'keep'].includes(kind)) return res.status(400).json({ error: 'Pedido inválido' });
+    const r = couponRules();
+    r.replace = r.replace.filter((c) => c !== code);
+    r.remove = r.remove.filter((c) => c !== code);
+    if (kind === 'replace') r.replace.push(code);
+    if (kind === 'remove') r.remove.push(code);
+    config.couponRules = r;
+    saveConfig();
+    res.json({ ok: true, kind: couponKind(code) });
+  });
+
+  // ---- Lojas: Shopee (API de afiliados) e Amazon (tag de associado).
+  // O Secret da Shopee nunca volta para a página: só "configurado" ou não.
+  const storesView = () => {
+    const s = config.shopee;
+    return {
+      shopee: {
+        enabled: !!s.enabled, appId: s.appId || '', hasSecret: !!s.secret, keywords: s.keywords || [],
+        minDiscount: s.minDiscount, minCommissionPct: Math.round((s.minCommissionRate || 0) * 1000) / 10,
+        minSales: s.minSales, minRating: s.minRating, searchEveryMinutes: s.searchEveryMinutes,
+        lastSearch: schedulerState.lastSearch || null, test: shopeeTest,
+      },
+      amazon: { tag: config.amazon.tag || '' },
+    };
+  };
+  let shopeeTest = null; // resultado do último teste das credenciais
+  app.get('/api/stores', (_req, res) => res.json(storesView()));
+  app.post('/api/stores/shopee', async (req, res) => {
+    const b = req.body || {};
+    const num = (v, min, max) => {
+      const x = Number(String(v ?? '').replace(',', '.'));
+      return Number.isFinite(x) && x >= min && x <= max ? x : null;
+    };
+    const appId = String(b.appId ?? config.shopee.appId ?? '').trim();
+    const secret = String(b.secret || '').trim() || config.shopee.secret || '';
+    const next = {
+      enabled: !!b.enabled,
+      appId,
+      secret,
+      keywords: [...new Set((Array.isArray(b.keywords) ? b.keywords : []).map((k) => String(k).trim()).filter(Boolean))].slice(0, 50),
+      minDiscount: num(b.minDiscount, 0, 99),
+      minCommissionRate: (() => { const p = num(b.minCommissionPct, 0, 100); return p === null ? null : p / 100; })(),
+      minSales: num(b.minSales, 0, 1e7),
+      minRating: num(b.minRating, 0, 5),
+      searchEveryMinutes: num(b.searchEveryMinutes, 10, 1440),
+    };
+    const bad = ['minDiscount', 'minCommissionRate', 'minSales', 'minRating', 'searchEveryMinutes'].filter((k) => next[k] === null);
+    if (bad.length) return res.status(400).json({ error: 'Confira os números: desconto 0–99%, comissão 0–100%, nota 0–5, busca a cada 10 a 1440 min.' });
+    if (appId && !/^\d{5,20}$/.test(appId)) return res.status(400).json({ error: 'O App ID da Shopee tem só números' });
+    if (next.enabled && (!appId || !secret)) return res.status(400).json({ error: 'Para ligar, preencha o App ID e o Secret da Shopee' });
+    if (next.enabled && !next.keywords.length) return res.status(400).json({ error: 'Coloque pelo menos uma palavra para buscar' });
+    const credsChanged = appId !== config.shopee.appId || secret !== config.shopee.secret;
+    Object.assign(config.shopee, next);
+    saveConfig();
+    // confere as credenciais gerando um link de teste
+    if (appId && secret && (credsChanged || b.test)) {
+      try {
+        await shopeeShortLink('https://shopee.com.br/');
+        shopeeTest = { ok: true, at: Date.now() };
+      } catch (err) {
+        shopeeTest = { ok: false, error: err.message, at: Date.now() };
+      }
+    }
+    res.json({ ok: true, ...storesView() });
+  });
+  app.post('/api/stores/amazon', (req, res) => {
+    const tag = String(req.body?.tag || '').trim();
+    if (tag && !/^[A-Za-z0-9_-]{3,64}$/.test(tag)) return res.status(400).json({ error: 'Tag inválida. Ela parece com "seunome-20".' });
+    config.amazon.tag = tag;
+    saveConfig();
+    res.json({ ok: true, ...storesView(), sample: tag ? `https://www.amazon.com.br/dp/B0EXEMPLO1?tag=${encodeURIComponent(tag)}` : null });
+  });
+
+  // ---- Controle pelo WhatsApp
+  app.get('/api/remote', (_req, res) => res.json({ ...remoteConfig(), state: remoteState }));
+  app.post('/api/remote', (req, res) => {
+    const enabled = !!req.body?.enabled;
+    const group = String(req.body?.group || '').trim();
+    if (group && !/@g\.us$/.test(group)) return res.status(400).json({ error: 'Grupo inválido' });
+    if (enabled && !group) return res.status(400).json({ error: 'Escolha o grupo de controle' });
+    if (group && (config.posting.groups.includes(group) || config.clone.sourceGroups.includes(group))) {
+      return res.status(400).json({ error: 'Esse grupo já é de postagem ou de cópia. Use um grupo só seu, separado.' });
+    }
+    config.remote = { enabled, group };
+    saveConfig();
+    res.json({ ok: true, remote: config.remote });
+  });
+
+  // Pausar ou ligar a postagem automática (o "postar agora" continua funcionando).
+  app.post('/api/posting/paused', (req, res) => {
+    config.posting.paused = !!req.body?.paused;
+    saveConfig();
+    res.json({ ok: true, paused: config.posting.paused });
+  });
+
+  app.get('/api/coupons', (_req, res) => res.json(getCoupons().map((c) => ({ ...c, kind: couponKind(c.code) }))));
   app.delete('/api/coupons/:code', (req, res) => {
     removeCoupon(req.params.code);
     res.json({ ok: true });

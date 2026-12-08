@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0d0907">
 <title>Gabanna Promos</title>
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&family=Montserrat:wght@700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&family=JetBrains+Mono:wght@500;600&family=Playfair+Display:wght@600;700&family=Montserrat:wght@700&display=swap" rel="stylesheet">
 <style>
   /* Paleta Gabanna Promos: café #3b1f14 · caramelo #d6a66b · creme #f2e4d4 */
   :root {
@@ -355,6 +356,243 @@
   table.data { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
   table.data th, table.data td { text-align: left; padding: 6px 8px; border-top: 1px solid var(--line); }
   table.data td.n, table.data th.n { text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* ---- configurações: ferramentas ---- */
+  .tools { display: grid; gap: 10px; margin-top: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+  .tool {
+    margin: 0; padding: 14px; text-align: left; display: grid; gap: 6px; align-content: start;
+    color: var(--text); font-weight: 400; border-radius: 18px;
+    background: var(--glass-strong); border: 1px solid var(--edge);
+    box-shadow: inset 0 1px 0 var(--edge), 0 2px 10px -6px rgba(46, 26, 14, .25);
+    transition: transform .15s, box-shadow .15s;
+  }
+  .tool:hover { filter: none; transform: translateY(-2px); box-shadow: inset 0 1px 0 var(--edge), 0 14px 28px -14px rgba(46, 26, 14, .45); }
+  .tool .t-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .tool .t-ic { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; font-size: 18px;
+    background: linear-gradient(180deg, var(--btn-top), var(--accent)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5); }
+  .tool b { font-size: 14.5px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .tool small { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+  .tool .pill { font-size: 11.5px; padding: 2px 9px; }
+  .tool .pill.warn, .pill.warn { background: rgba(214, 166, 107, .22); color: var(--accent-2); }
+  .t-new { font: 700 10px Montserrat, Inter, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--accent-2); }
+  h3.cfg-group {
+    margin: 10px 4px -4px; font: 700 11.5px Montserrat, Inter, sans-serif; letter-spacing: .22em; text-transform: uppercase; color: var(--accent-2);
+    display: flex; align-items: center; gap: 10px;
+  }
+  h3.cfg-group::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--accent), transparent); opacity: .5; }
+  .cfg { scroll-margin-top: 150px; }
+  .cfg.flash { animation: flash 1.2s ease-out; }
+  @keyframes flash { 0% { box-shadow: 0 0 0 4px rgba(214, 166, 107, .7), var(--shadow); } 100% { box-shadow: var(--shadow), inset 0 1px 0 var(--edge); } }
+  .cfg-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 8px; }
+  .cfg-head > div { flex: 1; min-width: 220px; }
+  .cfg-head p.muted { margin: 0; }
+  .split { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); margin-top: 8px; }
+  .field-box { padding: 14px; border-radius: 16px; background: var(--glass-strong); border: 1px solid var(--edge); }
+  .field-box p.muted { margin: 2px 0 10px; }
+  .field-title { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
+  .dot-ic { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; flex-shrink: 0; }
+  .dot-ic.ok { background: var(--ok-bg); color: var(--ok); }
+  .dot-ic.no { background: rgba(179, 38, 30, .12); color: var(--danger); }
+  .dot-ic.gold { background: rgba(214, 166, 107, .25); color: var(--accent-2); }
+  .banner { margin: 6px 0 4px; padding: 10px 14px; border-radius: 14px; font-size: 13.5px; }
+  .banner.warn { background: rgba(214, 166, 107, .2); border: 1px solid rgba(214, 166, 107, .5); }
+
+  /* interruptor */
+  .switch { display: inline-flex; align-items: center; gap: 10px; margin: 0; cursor: pointer; color: var(--text); font-size: 13.5px; font-weight: 600; flex-shrink: 0; }
+  .switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .switch .track { position: relative; width: 46px; height: 27px; border-radius: 99px; background: var(--line); border: 1px solid var(--edge);
+    box-shadow: inset 0 1px 3px rgba(46, 26, 14, .18); transition: background .2s; flex-shrink: 0; }
+  .switch .thumb { position: absolute; top: 2px; left: 2px; width: 21px; height: 21px; border-radius: 50%; background: #fff;
+    box-shadow: 0 2px 6px rgba(46, 26, 14, .35); transition: transform .2s; }
+  .switch input:checked + .track { background: linear-gradient(180deg, var(--btn-top), var(--accent)); }
+  .switch input:checked + .track .thumb { transform: translateX(19px); }
+  .switch input:focus-visible + .track { box-shadow: 0 0 0 4px rgba(214, 166, 107, .4); }
+  .switch-row { display: flex; align-items: flex-start; gap: 12px; margin: 14px 0 0; padding: 12px 14px; border-radius: 16px; cursor: pointer;
+    color: var(--text); font-size: 14px; font-weight: 400; background: var(--glass-strong); border: 1px solid var(--edge); }
+  .switch-row b { display: block; font-weight: 600; }
+  .switch-row small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 1px; }
+
+  /* lista de palavras/códigos em etiquetas */
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 46px; padding: 6px; cursor: text;
+    background: var(--field); border: 1px solid var(--line); border-radius: 12px; transition: border-color .15s, box-shadow .15s; }
+  .chips:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(214, 166, 107, .28); }
+  .chips input { flex: 1; min-width: 140px; width: auto; padding: 6px; border: 0; background: transparent; box-shadow: none; }
+  .chips input:focus { box-shadow: none; }
+  .chips input::placeholder { text-transform: none; letter-spacing: 0; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 4px 4px 11px; border-radius: 99px; font-size: 13px; font-weight: 600;
+    background: rgba(214, 166, 107, .22); border: 1px solid rgba(214, 166, 107, .45); animation: pop-in .15s ease-out; }
+  .chips.codes .chip { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; letter-spacing: .04em; }
+  .chips.danger .chip { background: rgba(179, 38, 30, .08); border-color: rgba(179, 38, 30, .25); }
+  .chips.good .chip { background: var(--ok-bg); border-color: rgba(63, 125, 78, .3); }
+  .chip button { margin: 0; padding: 0; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; line-height: 1;
+    color: inherit; background: transparent; border: 0; box-shadow: none; opacity: .6; }
+  .chip button:hover { opacity: 1; background: var(--line); }
+
+  /* cupons */
+  .swap-demo { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; margin-top: 8px; }
+  .swap-card { padding: 12px 14px; border-radius: 16px; background: var(--glass-strong); border: 1px solid var(--edge); font-size: 13.5px; }
+  .swap-card small { display: block; color: var(--muted); font-size: 11.5px; margin-bottom: 4px; text-transform: uppercase; letter-spacing: .08em; }
+  .swap-card.mine { border-color: rgba(214, 166, 107, .7); box-shadow: 0 8px 22px -12px var(--btn-glow); }
+  .swap-arrow { font-size: 22px; color: var(--accent-2); font-weight: 700; }
+  .code.strike { text-decoration: line-through; opacity: .6; border-color: var(--muted); background: transparent; }
+  @media (max-width: 520px) { .swap-demo { grid-template-columns: 1fr; } .swap-arrow { transform: rotate(90deg); justify-self: center; } }
+  .ckind { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .ckind button { margin: 0; padding: 4px 10px; font-size: 12.5px; }
+
+  /* comandos do controle */
+  .cmds { display: grid; gap: 6px; align-content: start; padding: 12px; border-radius: 16px; background: var(--glass-strong); border: 1px solid var(--edge); }
+  .cmd { display: grid; grid-template-columns: minmax(120px, auto) 1fr; gap: 10px; align-items: center; font-size: 13px; color: var(--muted); }
+  kbd { font: 600 12.5px ui-monospace, "Cascadia Code", Consolas, monospace; color: var(--text); padding: 3px 8px; border-radius: 8px;
+    background: var(--field); border: 1px solid var(--line); box-shadow: 0 1px 0 var(--line); white-space: nowrap; justify-self: start; }
+
+  /* =====================================================================
+     TEMA ESCURO "NOITE CAFÉ": fundo quase preto, caramelo que brilha,
+     títulos largos e etiquetas em mono. Vale por cima de tudo acima.
+     ===================================================================== */
+  :root, :root:not([data-theme="light"]) {
+    --bg: #0d0907;
+    --bg-2: #15100c;
+    --text: #f4e9dc;
+    --muted: #a8927f;
+    --glass: #17110d;
+    --glass-strong: #1f1712;
+    --edge: rgba(224, 178, 119, .13);
+    --line: rgba(244, 233, 220, .08);
+    --field: #120d0a;
+    --shadow: 0 1px 0 rgba(255, 255, 255, .02), 0 24px 48px -28px rgba(0, 0, 0, .9);
+    --accent: #e3b27a;
+    --accent-2: #f0c48e;
+    --accent-ink: #1a0f08;
+    --btn-top: #e3b27a;
+    --btn-border: transparent;
+    --btn-glow: rgba(227, 178, 122, .45);
+    --ok: #7fd69a;
+    --ok-bg: rgba(127, 214, 154, .12);
+    --danger: #ff7a6b;
+    --chart: #e3b27a;
+    --grid: rgba(244, 233, 220, .06);
+    --display: 'Sora', Inter, system-ui, sans-serif;
+    --mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+    color-scheme: dark;
+  }
+  body { background: var(--bg); font-family: Inter, system-ui, sans-serif; }
+  body::before {
+    inset: 0; filter: none; opacity: 1;
+    background:
+      radial-gradient(60vw 40vh at 50% -8%, rgba(227, 178, 122, .16), transparent 70%),
+      radial-gradient(40vw 40vh at 100% 100%, rgba(227, 178, 122, .06), transparent 70%);
+  }
+  body::after { opacity: .05; }
+
+  /* cartões: escuros, borda fina, sem vidro */
+  .glass, .card {
+    background: var(--glass); border: 1px solid var(--edge);
+    box-shadow: var(--shadow); -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+  .card { border-radius: 20px; padding: 22px; }
+
+  /* topo: barra flutuante */
+  header.top {
+    top: 10px; padding: 10px 12px; border-radius: 18px;
+    background: rgba(21, 16, 12, .82); border: 1px solid var(--edge);
+    -webkit-backdrop-filter: blur(16px) saturate(140%); backdrop-filter: blur(16px) saturate(140%);
+    box-shadow: 0 18px 40px -24px rgba(0, 0, 0, .9);
+  }
+  .brand img { box-shadow: 0 0 0 1px var(--edge), 0 0 24px -6px var(--btn-glow); }
+  .brand b { font: 800 19px/1 var(--display); letter-spacing: -.02em; }
+  .brand b .promo { font: 600 10px var(--mono); letter-spacing: .3em; color: var(--accent); }
+  .brand small { font-size: 12px; }
+  nav.tabs { background: transparent; padding: 0; gap: 2px; }
+  nav.tabs button { color: var(--muted); font-weight: 500; border-radius: 10px; }
+  nav.tabs button:hover { color: var(--text); background: var(--line); }
+  nav.tabs button[aria-selected="true"] { color: var(--accent-ink); background: var(--accent); border-color: transparent; box-shadow: 0 0 22px -6px var(--btn-glow); }
+  nav.tabs button[aria-selected="true"] .count { background: var(--accent-ink); color: var(--accent); }
+
+  /* títulos */
+  h2 { font: 700 18px/1.25 var(--display); letter-spacing: -.02em; }
+  h2 .ic { background: var(--glass-strong); border-color: var(--edge); border-radius: 10px; }
+  h3.cfg-group { font: 600 11px var(--mono); letter-spacing: .24em; color: var(--accent); margin-top: 18px; }
+  h3.cfg-group::before { content: "//"; opacity: .6; }
+  h3.cfg-group::after { background: var(--edge); opacity: 1; }
+  .modal h3 { font-family: var(--display); letter-spacing: -.02em; }
+
+  /* abertura das abas */
+  .hero { padding: 26px 24px 22px; position: relative; overflow: hidden; }
+  .hero::after {
+    content: ""; position: absolute; right: -80px; top: -80px; width: 280px; height: 280px; border-radius: 50%; pointer-events: none;
+    background: radial-gradient(circle, rgba(227, 178, 122, .22), transparent 65%);
+  }
+  .eyebrow { font: 600 11px var(--mono); letter-spacing: .24em; text-transform: uppercase; color: var(--accent); }
+  .hero h1 { margin: 8px 0 6px; font: 800 clamp(26px, 4.2vw, 40px)/1.05 var(--display); letter-spacing: -.035em; max-width: 720px; }
+  .hero h1 em { font-style: normal; color: var(--accent); text-shadow: 0 0 32px rgba(227, 178, 122, .35); }
+  .hero p.lead { margin: 0; color: var(--muted); font-size: 15px; max-width: 620px; }
+  .checks { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 14px; font-size: 13px; color: var(--muted); }
+  .checks span::before { content: "✓"; color: var(--accent); font-weight: 700; margin-right: 6px; }
+
+  /* números */
+  .stat { background: var(--bg-2); border: 1px solid var(--edge); border-radius: 16px; padding: 14px 16px; }
+  .stat span, .tiles .stat > span { font: 600 10.5px var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+  .stat b { font: 700 28px/1.1 var(--display); letter-spacing: -.03em; margin-top: 6px; }
+
+  /* botões */
+  button {
+    border-radius: 11px; font-weight: 600; color: var(--accent-ink); background: var(--accent); border: 1px solid transparent;
+    box-shadow: 0 0 0 0 transparent, 0 8px 24px -12px var(--btn-glow);
+  }
+  button:hover { filter: brightness(1.08); box-shadow: 0 0 26px -6px var(--btn-glow); }
+  button.secondary { color: var(--text); background: transparent; border: 1px solid var(--edge); box-shadow: none; }
+  button.secondary:hover { background: var(--line); border-color: rgba(227, 178, 122, .35); box-shadow: none; }
+  button.danger { color: var(--danger); }
+  button.danger:hover { background: rgba(255, 122, 107, .08); border-color: rgba(255, 122, 107, .25); }
+
+  /* formulários */
+  label { color: var(--muted); font-weight: 500; }
+  input, textarea, select { background: var(--field); border: 1px solid var(--line); color: var(--text); box-shadow: none; }
+  input:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(227, 178, 122, .18); }
+  select option { background: var(--bg-2); }
+
+  /* etiquetas */
+  .pill { background: var(--line); font-weight: 600; }
+  .pill.ok { background: var(--ok-bg); color: var(--ok); }
+  .pill.warn, .tool .pill.warn { background: rgba(227, 178, 122, .14); color: var(--accent); }
+  .badge { background: var(--line); }
+  .badge.gold { background: rgba(227, 178, 122, .14); color: var(--accent); }
+  .badge.red { background: rgba(255, 122, 107, .12); color: var(--danger); }
+  .code { font-family: var(--mono); border-color: rgba(227, 178, 122, .5); background: rgba(227, 178, 122, .08); color: var(--accent-2); }
+  kbd { font-family: var(--mono); background: var(--bg); color: var(--accent-2); border-color: var(--edge); }
+
+  /* caixas internas */
+  .gstatus, .field-box, .switch-row, .cmds, .swap-card, .editbox, .next img, .item img { background: var(--bg-2); border-color: var(--edge); }
+  .item { border-top-color: var(--line); }
+
+  /* ferramentas */
+  .tool { background: var(--bg-2); border: 1px solid var(--edge); box-shadow: none; border-radius: 16px; }
+  .tool:hover { transform: translateY(-2px); border-color: rgba(227, 178, 122, .45); box-shadow: 0 0 0 1px rgba(227, 178, 122, .15), 0 18px 36px -22px var(--btn-glow); }
+  .tool .t-ic { background: rgba(227, 178, 122, .12); border: 1px solid rgba(227, 178, 122, .25); box-shadow: none; }
+  .tool b { font-family: var(--display); letter-spacing: -.01em; }
+  .t-new { font-family: var(--mono); color: var(--accent-ink); background: var(--accent); padding: 1px 6px; border-radius: 6px; letter-spacing: .1em; }
+
+  /* interruptor */
+  .switch .track { background: #2a201a; border-color: var(--edge); box-shadow: none; }
+  .switch .thumb { background: #d9c8b6; box-shadow: none; }
+  .switch input:checked + .track { background: var(--accent); box-shadow: 0 0 18px -4px var(--btn-glow); }
+  .switch input:checked + .track .thumb { background: var(--accent-ink); }
+
+  /* etiquetas de palavras */
+  .chips { background: var(--field); border-color: var(--line); }
+  .chip { background: rgba(227, 178, 122, .12); border-color: rgba(227, 178, 122, .3); color: var(--accent-2); }
+  .chips.danger .chip { background: rgba(255, 122, 107, .1); border-color: rgba(255, 122, 107, .3); color: #ffb0a6; }
+  .chips.good .chip { background: var(--ok-bg); border-color: rgba(127, 214, 154, .3); color: var(--ok); }
+  .swap-card small { font-family: var(--mono); }
+  .swap-card.mine { border-color: rgba(227, 178, 122, .6); box-shadow: 0 0 30px -10px var(--btn-glow); }
+  .banner.warn { background: rgba(227, 178, 122, .1); border-color: rgba(227, 178, 122, .35); }
+
+  /* avisos e janelas */
+  .toast, .modal, .tip { background: var(--glass-strong); border-color: var(--edge); box-shadow: 0 24px 60px -20px rgba(0, 0, 0, .9); }
+  .modal-back { background: rgba(5, 3, 2, .7); }
+  .qr img { background: #fff; }
+  footer { font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
+  ::-webkit-scrollbar-thumb { background: rgba(244, 233, 220, .12); }
 </style>
 </head>
 <body>
@@ -378,6 +616,12 @@
 
   <!-- ================= INÍCIO ================= -->
   <div class="tabpane" data-tab="inicio">
+    <section class="card hero">
+      <div class="eyebrow">Painel · Gabanna Promos</div>
+      <h1>Seu grupo postando sozinho. <em>Você só acompanha.</em></h1>
+      <p class="lead">O robô copia as ofertas, coloca o seu link e o seu cupom e posta no seu ritmo, o dia inteiro.</p>
+      <div class="checks"><span>Seu link em cada oferta</span><span>Seu cupom no lugar do de outros</span><span>Controle pelo WhatsApp</span></div>
+    </section>
     <section class="card">
       <div class="stats">
         <div class="stat"><span>Postados hoje</span><b id="today">0</b></div>
@@ -529,8 +773,19 @@
 
   <!-- ================= CONFIGURAÇÕES ================= -->
   <div class="tabpane" data-tab="config" hidden>
-    <section class="card">
-      <h2><span class="ic">📱</span>Conexão do WhatsApp</h2>
+    <section class="card hero">
+      <div class="eyebrow">Configurações</div>
+      <h1>Tudo que o robô faz. <em>Do seu jeito.</em></h1>
+      <p class="lead">Toque numa ferramenta para configurar. As mudanças valem na hora, sem reiniciar.</p>
+      <div class="tools" id="tools"></div>
+    </section>
+
+    <h3 class="cfg-group">Essencial</h3>
+
+    <section class="card cfg" id="cfg-whatsapp">
+      <div class="cfg-head">
+        <h2><span class="ic">📱</span>Conexão do WhatsApp</h2>
+      </div>
       <div id="waStatus" class="gstatus">…</div>
       <div class="qr" id="qrConfig"></div>
       <div class="actions">
@@ -539,15 +794,22 @@
       </div>
     </section>
 
-    <section class="card">
-      <h2><span class="ic">⏱️</span>Postagem</h2>
-      <p class="muted">Vale na hora, sem reiniciar.</p>
-      <label class="check"><input type="checkbox" id="pInstant" onchange="syncInstant()"> Receber e já enviar: a oferta sai assim que chega; se chegarem várias, saem na ordem de chegada</label>
-      <div class="row" id="instantRow">
-        <div><label>Espera entre uma oferta e outra (segundos)</label><input id="pInstantSec" type="number" min="20" max="3600" inputmode="numeric"></div>
+    <section class="card cfg" id="cfg-postagem">
+      <div class="cfg-head">
+        <div><h2><span class="ic">⏱️</span>Postagem</h2><p class="muted">Vale na hora, sem reiniciar.</p></div>
+        <label class="switch" title="Ligar ou pausar a postagem automática">
+          <input type="checkbox" id="pAuto" onchange="togglePaused(this)"><span class="track"><span class="thumb"></span></span>
+          <span class="switch-label" id="pAutoLabel">Postando</span>
+        </label>
       </div>
+      <div class="banner warn" id="pausedBanner" hidden>⏸️ A postagem automática está <b>pausada</b>. O botão "Postar agora" e o controle pelo WhatsApp continuam funcionando.</div>
+      <label class="switch-row">
+        <span class="switch"><input type="checkbox" id="pInstant" onchange="syncInstant()"><span class="track"><span class="thumb"></span></span></span>
+        <span><b>Receber e já enviar</b><small>A oferta sai assim que chega. Se chegarem várias, saem na ordem de chegada.</small></span>
+      </label>
       <div class="row row4">
-        <div id="normalInterval"><label>Intervalo entre posts (segundos, varia ±20%)</label><input id="pInterval" type="number" min="20" max="14400" inputmode="numeric"></div>
+        <div id="instantRow"><label>Espera entre ofertas (segundos)</label><input id="pInstantSec" type="number" min="20" max="3600" inputmode="numeric"></div>
+        <div id="normalInterval"><label>Intervalo entre posts (s, varia ±20%)</label><input id="pInterval" type="number" min="20" max="14400" inputmode="numeric"></div>
         <div><label>Começa às (h)</label><input id="pStart" type="number" min="0" max="23" inputmode="numeric"></div>
         <div><label>Termina às (h)</label><input id="pEnd" type="number" min="1" max="24" inputmode="numeric"></div>
         <div><label>Limite por dia</label><input id="pMax" type="number" min="1" max="1000" inputmode="numeric"></div>
@@ -555,21 +817,26 @@
       <div class="actions"><button onclick="savePosting(this)">Salvar postagem</button><span id="postingMsg" class="muted"></span></div>
     </section>
 
-    <section class="card">
-      <h2><span class="ic">⌛</span>Validade das ofertas</h2>
-      <p class="muted">Oferta que passa desse tempo é apagada da fila e não é anunciada. Conta de quando a mensagem chegou no grupo. Ofertas que você adiciona à mão e sem cupom não vencem.</p>
-      <div class="row">
-        <div><label>Com cupom (horas)</label><input id="xCoupon" inputmode="decimal"></div>
-        <div><label>Copiadas de grupo (horas)</label><input id="xClone" inputmode="decimal"></div>
-      </div>
-      <div class="actions"><button onclick="saveExpiry(this)">Salvar validade</button><span id="expiryMsg" class="muted"></span></div>
-    </section>
+    <h3 class="cfg-group">Ferramentas</h3>
 
-    <section class="card">
-      <h2><span class="ic">🧹</span>Filtros e prioridade</h2>
-      <p class="muted">Valem para as ofertas copiadas de grupos (e Shopee). As barradas aparecem na aba Fila, em "Barradas". Ofertas que você adiciona no painel não passam pelos filtros.</p>
-      <label>Não postar ofertas com estas palavras (uma por linha)</label>
-      <textarea id="fWords" rows="3" placeholder="suplemento&#10;capinha"></textarea>
+    <section class="card cfg" id="cfg-filtros">
+      <div class="cfg-head">
+        <div><h2><span class="ic">🧹</span>Filtros e prioridade</h2>
+        <p class="muted">Valem para as ofertas copiadas de grupos e da Shopee. As barradas aparecem em Fila → Barradas. Ofertas que você adiciona no painel não passam pelos filtros.</p></div>
+        <span class="pill" id="filtersPill">—</span>
+      </div>
+      <div class="split">
+        <div class="field-box">
+          <div class="field-title"><span class="dot-ic ok">✓</span>Só copiar ofertas com estas palavras</div>
+          <p class="muted">Deixe vazio para copiar de tudo. Ex.: <i>air fryer</i>, <i>fone</i>.</p>
+          <div id="fRequire"></div>
+        </div>
+        <div class="field-box">
+          <div class="field-title"><span class="dot-ic no">✕</span>Nunca copiar ofertas com estas palavras</div>
+          <p class="muted">Seu grupo premium não recebe oferta de capinha.</p>
+          <div id="fWords"></div>
+        </div>
+      </div>
       <div class="row row4">
         <div><label>Preço mínimo (R$)</label><input id="fMin" inputmode="decimal" placeholder="0 = sem limite"></div>
         <div><label>Preço máximo (R$)</label><input id="fMax" inputmode="decimal" placeholder="0 = sem limite"></div>
@@ -581,11 +848,153 @@
             <option value="coupon">Com cupom</option>
           </select></div>
       </div>
-      <label class="check"><input type="checkbox" id="fCoupon"> Só copiar ofertas que tenham cupom</label>
+      <label class="switch-row">
+        <span class="switch"><input type="checkbox" id="fCoupon"><span class="track"><span class="thumb"></span></span></span>
+        <span><b>Só ofertas com cupom</b><small>Mensagens sem código de cupom vão para Barradas.</small></span>
+      </label>
       <div class="actions"><button onclick="saveFilters(this)">Salvar filtros</button><span id="filtersMsg" class="muted"></span></div>
     </section>
 
-    <section class="card">
+    <section class="card cfg" id="cfg-cupons">
+      <div class="cfg-head">
+        <div><h2><span class="ic">🎟️</span>Cupons: sua comissão no seu bolso</h2>
+        <p class="muted">Nas ofertas copiadas de outros grupos, o robô troca o cupom de outro afiliado pelo seu e apaga os cupons proibidos. Cupom público da loja continua como veio.</p></div>
+        <span class="pill" id="couponsPill">—</span>
+      </div>
+      <div class="swap-demo" aria-hidden="true">
+        <div class="swap-card"><small>Chega no grupo copiado</small><span>Use o cupom <b class="code strike">JOAO10</b></span></div>
+        <div class="swap-arrow">→</div>
+        <div class="swap-card mine"><small>Sai no seu grupo</small><span>Use o cupom <b class="code" id="swapMine">SEU10</b></span></div>
+      </div>
+      <div class="field-title" style="margin-top:16px"><span class="dot-ic gold">★</span>Seus cupons</div>
+      <p class="muted" style="margin:2px 0 0">O seu cupom nominal em cada loja. Sem cupom cadastrado, o cupom de outro afiliado é apagado da mensagem.</p>
+      <div class="row" id="cMine"></div>
+      <div class="split" style="margin-top:14px">
+        <div class="field-box">
+          <div class="field-title"><span class="dot-ic gold">⇄</span>Cupons de outros afiliados</div>
+          <p class="muted">Viram o seu cupom da mesma loja.</p>
+          <div id="cReplace"></div>
+        </div>
+        <div class="field-box">
+          <div class="field-title"><span class="dot-ic no">✕</span>Cupons proibidos</div>
+          <p class="muted">A linha com o cupom sai da mensagem. Ex.: cupons do programa de aceleração da Shopee.</p>
+          <div id="cRemove"></div>
+        </div>
+      </div>
+      <p class="muted" style="margin:10px 0 0">💡 Dica: na aba Início, em "Cupons encontrados", dá para marcar cada cupom com um clique.</p>
+      <div class="actions"><button onclick="saveCouponRules(this)">Salvar cupons</button><span id="couponsMsg" class="muted"></span></div>
+    </section>
+
+    <section class="card cfg" id="cfg-controle">
+      <div class="cfg-head">
+        <div><h2><span class="ic">🎮</span>Controle pelo WhatsApp</h2>
+        <p class="muted">Tá na rua? Mande o link num grupo seu e o robô coloca na fila. Também dá para pausar e ver o status.</p></div>
+        <label class="switch">
+          <input type="checkbox" id="rEnabled"><span class="track"><span class="thumb"></span></span>
+          <span class="switch-label" id="rEnabledLabel">Desligado</span>
+        </label>
+      </div>
+      <div class="split">
+        <div>
+          <label>Grupo de controle</label>
+          <select id="rGroup"><option value="">Carregando grupos...</option></select>
+          <p class="muted" style="margin:8px 0 0">Crie um grupo só com você e o número do robô. Não use um grupo de postagem nem de cópia.</p>
+          <div id="rStatus" class="muted" style="margin-top:10px"></div>
+          <div class="actions">
+            <button onclick="saveRemote(this)">Salvar controle</button>
+            <button class="secondary" onclick="loadRemote(true)">Recarregar grupos</button>
+          </div>
+        </div>
+        <div class="cmds">
+          <div class="cmd"><kbd>link</kbd><span>entra na fila</span></div>
+          <div class="cmd"><kbd>link agora</kbd><span>posta na hora</span></div>
+          <div class="cmd"><kbd>link cupom ABC10</kbd><span>sai com esse cupom</span></div>
+          <div class="cmd"><kbd>pausar</kbd><span>para a postagem automática</span></div>
+          <div class="cmd"><kbd>ligar</kbd><span>volta a postar</span></div>
+          <div class="cmd"><kbd>status</kbd><span>como está o robô</span></div>
+          <div class="cmd"><kbd>fila</kbd><span>as próximas 5 ofertas</span></div>
+          <div class="cmd"><kbd>ajuda</kbd><span>lista os comandos</span></div>
+        </div>
+      </div>
+    </section>
+
+    <h3 class="cfg-group">Lojas e validade</h3>
+
+    <section class="card cfg" id="cfg-validade">
+      <div class="cfg-head"><div><h2><span class="ic">⌛</span>Validade das ofertas</h2>
+      <p class="muted">Oferta que passa desse tempo é apagada da fila e não é anunciada. Conta de quando a mensagem chegou no grupo. Ofertas que você adiciona à mão e sem cupom não vencem.</p></div></div>
+      <div class="row">
+        <div><label>Com cupom (horas)</label><input id="xCoupon" inputmode="decimal"></div>
+        <div><label>Copiadas de grupo (horas)</label><input id="xClone" inputmode="decimal"></div>
+      </div>
+      <div class="actions"><button onclick="saveExpiry(this)">Salvar validade</button><span id="expiryMsg" class="muted"></span></div>
+    </section>
+
+    <section class="card cfg" id="cfg-shopee">
+      <div class="cfg-head">
+        <div><h2><span class="ic">🧡</span>Shopee</h2>
+        <p class="muted">Com a conta de afiliado da Shopee, o robô troca os links da Shopee dos grupos copiados pelo seu e pode buscar ofertas sozinho.</p></div>
+        <label class="switch">
+          <input type="checkbox" id="sEnabled"><span class="track"><span class="thumb"></span></span>
+          <span class="switch-label">Buscar ofertas sozinho</span>
+        </label>
+      </div>
+      <div id="sStatus" class="gstatus">…</div>
+      <div class="row">
+        <div><label>App ID</label><input id="sAppId" inputmode="numeric" placeholder="Ex.: 18312345678" autocomplete="off"></div>
+        <div><label>Secret</label><input id="sSecret" type="password" placeholder="Cole o Secret" autocomplete="new-password"></div>
+      </div>
+      <details class="muted" style="margin-top:10px">
+        <summary style="cursor:pointer">Onde pego o App ID e o Secret?</summary>
+        <ol style="padding-left:18px;margin:8px 0 0">
+          <li>Entre em <b>affiliate.shopee.com.br</b> com a sua conta de afiliado.</li>
+          <li>Abra <b>Open API</b> e peça o acesso, se ainda não tiver.</li>
+          <li>Copie o <b>App ID</b> e o <b>Secret</b> e cole aqui.</li>
+        </ol>
+        <p>⚠️ O Secret fica salvo só no servidor do robô e não aparece de novo nesta página.</p>
+      </details>
+      <div class="field-box" style="margin-top:14px">
+        <div class="field-title"><span class="dot-ic gold">⌕</span>Busca automática de ofertas</div>
+        <p class="muted">Palavras que o robô procura na Shopee. Só entram ofertas que passam nos números abaixo e nos Filtros.</p>
+        <div id="sKeywords"></div>
+        <div class="row row4" style="margin-top:4px">
+          <div><label>Desconto mínimo (%)</label><input id="sMinDisc" inputmode="numeric"></div>
+          <div><label>Comissão mínima (%)</label><input id="sMinComm" inputmode="decimal"></div>
+          <div><label>Vendas mínimas</label><input id="sMinSales" inputmode="numeric"></div>
+          <div><label>Nota mínima (0 a 5)</label><input id="sMinRating" inputmode="decimal"></div>
+        </div>
+        <div class="row"><div><label>Buscar a cada (minutos)</label><input id="sEvery" inputmode="numeric"></div></div>
+      </div>
+      <div class="actions">
+        <button onclick="saveShopee(this)">Salvar Shopee</button>
+        <button class="secondary" onclick="saveShopee(this, true)">Testar conta</button>
+        <span id="shopeeMsg" class="muted"></span>
+      </div>
+    </section>
+
+    <section class="card cfg" id="cfg-amazon">
+      <div class="cfg-head">
+        <div><h2><span class="ic">📦</span>Amazon</h2>
+        <p class="muted">Com a sua tag de associado, os links da Amazon dos grupos copiados e os que você adiciona saem com a sua tag.</p></div>
+        <span class="pill" id="amazonPill">—</span>
+      </div>
+      <div class="row">
+        <div><label>Tag de associado</label><input id="aTag" placeholder="Ex.: seunome-20" autocomplete="off"></div>
+      </div>
+      <details class="muted" style="margin-top:10px">
+        <summary style="cursor:pointer">Onde pego a minha tag?</summary>
+        <p style="margin:8px 0 0">No <b>associados.amazon.com.br</b>, a tag aparece no canto de cima da página, ao lado do seu e-mail (termina com <b>-20</b>).</p>
+      </details>
+      <div id="aSample" class="muted" style="margin-top:10px"></div>
+      <div class="actions"><button onclick="saveAmazon(this)">Salvar Amazon</button><span id="amazonMsg" class="muted"></span></div>
+    </section>
+
+    <section class="card cfg" id="cfg-outras">
+      <div class="cfg-head"><div><h2><span class="ic">🛍️</span>Outras lojas</h2>
+      <p class="muted">Shein, Magalu, Netshoes e AliExpress ainda não têm troca automática de link. Ofertas delas podem ser adicionadas à mão, em <a href="#adicionar">Adicionar</a>, com um link seu gerado no painel de afiliado da loja.</p></div></div>
+    </section>
+
+    <section class="card cfg" id="cfg-ml">
       <h2><span class="ic">💛</span>Mercado Livre: links de afiliado</h2>
       <p class="muted">O Gabanna Promos gera um <b>meli.la oficial</b> para cada oferta, pelo Gerador de links do portal. O link abre o seu perfil e mostra "Indicado por".</p>
       <div id="geradorStatus" class="gstatus">…</div>
@@ -693,7 +1102,7 @@ function showTab(t, { push = true } = {}) {
   if (t === 'fila') quiet(loadQueueTab)();
   if (t === 'relatorio') quiet(loadReport)();
   if (t === 'grupos') { quiet(loadSenders)(); if (!groupsLoaded) quiet(loadGroups)(); }
-  if (t === 'config') quiet(loadFilters)();
+  if (t === 'config') { quiet(loadFilters)(); quiet(loadCouponRules)(); quiet(loadRemote)(); quiet(loadStores)(); }
   window.scrollTo({ top: 0 });
 }
 document.querySelectorAll('nav.tabs [data-go]').forEach((b) => (b.onclick = () => showTab(b.dataset.go)));
@@ -768,6 +1177,7 @@ async function refresh() {
   $('geradorStatus').innerHTML = geradorHtml(s.gerador);
   $('geradorMini').innerHTML = geradorHtml(s.gerador);
   showWhatsApp(s.whatsapp);
+  renderTools(s);
   $('expiredInfo').textContent = s.expiredToday ? `${s.expiredToday} oferta(s) venceram hoje e saíram da fila sem serem anunciadas.` : '';
 
   if (tab === 'inicio') await loadHome();
@@ -823,8 +1233,9 @@ async function loadHome() {
     <div class="item" style="align-items:center">
       <div style="flex:1;min-width:0"><b class="code">${esc(x.code)}</b> <span class="muted">· ${esc(x.store)} · visto ${x.count}x · último ${new Date(x.lastSeen).toLocaleString('pt-BR')}</span><br>
         <a class="muted" href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.title)}</a></div>
-      <button class="secondary" style="margin:0" onclick="copyCode('${esc(x.code)}', this)">copiar</button>
-      <button class="danger" onclick="delCoupon('${esc(x.code)}')">remover</button></div>`).join('') : 'Nenhum ainda';
+      <div class="ckind">${couponKindHtml(x)}
+      <button class="secondary" onclick="copyCode('${esc(x.code)}', this)">copiar</button>
+      <button class="danger" onclick="delCoupon('${esc(x.code)}')">remover</button></div></div>`).join('') : 'Nenhum ainda';
 }
 
 // ===================== FILA =====================
@@ -1014,6 +1425,14 @@ function searchNow(btn) {
     toast(`${r.added} nova(s) oferta(s) na fila.`);
     refresh();
   });
+}
+/** Etiqueta e botões de cada cupom encontrado: de outro afiliado (trocar), proibido ou público. */
+function couponKindHtml(x) {
+  const c = esc(x.code);
+  if (x.kind === 'mine') return '<span class="badge green">seu cupom</span>';
+  const badge = { replace: '<span class="badge gold">⇄ vira o seu</span>', remove: '<span class="badge red">✕ proibido</span>' }[x.kind] || '';
+  const btn = (kind, label) => `<button class="secondary" onclick="setCouponKind('${c}', '${kind}')">${label}</button>`;
+  return badge + (x.kind !== 'replace' ? btn('replace', 'é de outro afiliado') : '') + (x.kind !== 'remove' ? btn('remove', 'proibir') : '') + (x.kind ? btn('keep', 'deixar como veio') : '');
 }
 async function copyCode(code, btn) {
   try { await navigator.clipboard.writeText(code); btn.textContent = 'copiado'; } catch { prompt('Copie o cupom:', code); }
@@ -1278,7 +1697,8 @@ let filtersLoaded = false;
 async function loadFilters() {
   if (filtersLoaded) return;
   const f = await api('/api/filters');
-  $('fWords').value = f.blockWords.join('\n');
+  makeChips('fWords', { tone: 'danger', placeholder: 'Ex.: capinha e Enter' }).set(f.blockWords);
+  makeChips('fRequire', { tone: 'good', placeholder: 'Ex.: air fryer e Enter' }).set(f.requireWords || []);
   $('fMin').value = f.minPrice || '';
   $('fMax').value = f.maxPrice || '';
   $('fDisc').value = f.minDiscount || '';
@@ -1289,11 +1709,12 @@ async function loadFilters() {
 function saveFilters(btn) {
   return busy(btn, 'Salvando...', async () => {
     const r = await api('/api/filters', { method: 'POST', body: JSON.stringify({
-      blockWords: $('fWords').value, minPrice: $('fMin').value || 0, maxPrice: $('fMax').value || 0,
+      blockWords: makeChips('fWords').get(), requireWords: makeChips('fRequire').get(), minPrice: $('fMin').value || 0, maxPrice: $('fMax').value || 0,
       minDiscount: $('fDisc').value || 0, onlyWithCoupon: $('fCoupon').checked, priority: $('fPriority').value,
     }) });
     const f = r.filters;
     const parts = [
+      f.requireWords?.length && `só com ${f.requireWords.length} palavra(s)`,
       f.blockWords.length && `${f.blockWords.length} palavra(s) bloqueada(s)`,
       f.minPrice && `a partir de ${brl(f.minPrice)}`,
       f.maxPrice && `até ${brl(f.maxPrice)}`,
@@ -1319,6 +1740,224 @@ function saveMl(btn) {
     showMl({ ok: !!r.params, error: r.error, sampleFinalUrl: r.sampleFinalUrl });
     toast(r.params ? 'Link salvo! Sua identificação de afiliado foi encontrada.' : `Link salvo, mas com problema: ${r.error}`, r.params ? 'ok' : 'err');
     refresh();
+  });
+}
+
+// ===================== CONFIGURAÇÕES: FERRAMENTAS =====================
+/** Campo de etiquetas: Enter, vírgula ou colar uma lista adiciona; × remove. */
+function makeChips(id, { codes = false, placeholder = 'Digite e aperte Enter', tone = '' } = {}) {
+  const el = $(id);
+  if (el._chips) return el._chips;
+  let values = [];
+  el.className = `chips ${codes ? 'codes' : ''} ${tone}`;
+  const input = document.createElement('input');
+  input.placeholder = placeholder;
+  input.setAttribute('aria-label', placeholder);
+  if (codes) input.style.textTransform = 'uppercase';
+  const render = () => {
+    el.querySelectorAll('.chip').forEach((c) => c.remove());
+    values.forEach((v, i) => {
+      const c = document.createElement('span');
+      c.className = 'chip';
+      c.innerHTML = `${esc(v)}<button type="button" aria-label="Remover ${esc(v)}">×</button>`;
+      c.querySelector('button').onclick = (e) => { e.stopPropagation(); values.splice(i, 1); render(); };
+      el.insertBefore(c, input);
+    });
+    input.placeholder = values.length ? '+ adicionar' : placeholder;
+  };
+  const add = (raw) => {
+    for (let s of String(raw).split(/[\n,;]/)) {
+      s = s.trim();
+      if (codes) s = s.toUpperCase().replace(/[^A-Z0-9-]/g, '');
+      if (s && !values.some((v) => v.toLowerCase() === s.toLowerCase())) values.push(s);
+    }
+    input.value = '';
+    render();
+  };
+  input.onkeydown = (e) => {
+    if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add(input.value); }
+    else if (e.key === 'Backspace' && !input.value && values.length) { values.pop(); render(); }
+  };
+  input.onblur = () => input.value.trim() && add(input.value);
+  input.onpaste = (e) => { const t = e.clipboardData.getData('text'); if (/[\n,;]/.test(t)) { e.preventDefault(); add(t); } };
+  el.onclick = (e) => { if (e.target === el) input.focus(); };
+  el.append(input);
+  return (el._chips = { get: () => { if (input.value.trim()) add(input.value); return [...values]; }, set: (a) => { values = [...(a || [])]; render(); } });
+}
+
+/** Cartões do topo da aba: o estado de cada ferramenta, com atalho para a seção. */
+function renderTools(s) {
+  const f = s.filters || {};
+  const cr = s.couponRules || { mine: {}, replace: [], remove: [] };
+  const nf = (f.requireWords?.length || 0) + (f.blockWords?.length || 0) + (f.minPrice ? 1 : 0) + (f.maxPrice ? 1 : 0) + (f.minDiscount ? 1 : 0) + (f.onlyWithCoupon ? 1 : 0);
+  const mine = Object.values(cr.mine || {}).filter(Boolean).length;
+  const on = s.whatsapp.status === 'conectado';
+  const tools = [
+    ['whatsapp', '📱', 'WhatsApp', on ? `+${String(s.whatsapp.me || '').split(':')[0].split('@')[0]}` : 'Leia o QR Code para conectar', on ? ['ok', 'conectado'] : ['', s.whatsapp.status]],
+    ['postagem', '⏱️', 'Postagem', postingText(s.posting), s.posting.paused ? ['warn', 'pausada'] : ['ok', 'ligada']],
+    ['filtros', '🧹', 'Filtros', nf ? `${nf} regra(s) ativa(s)` : 'Copia todas as ofertas', nf ? ['ok', 'ativos'] : ['', 'sem filtro']],
+    ['cupons', '🎟️', 'Cupons', `${mine} cupom(ns) seu(s) · ${cr.replace.length} para trocar · ${cr.remove.length} proibido(s)`, mine || cr.replace.length || cr.remove.length ? ['ok', 'ativo'] : ['', 'configurar'], true],
+    ['controle', '🎮', 'Controle pelo WhatsApp', s.remote?.enabled ? 'Mande links e comandos no seu grupo' : 'Mande links pelo celular, de onde estiver', s.remote?.enabled ? ['ok', 'ligado'] : ['', 'desligado'], true],
+    ['validade', '⌛', 'Validade', `Com cupom ${String(s.expiry.couponMaxAgeHours).replace('.', ',')} h · copiadas ${String(s.expiry.maxAgeHours).replace('.', ',')} h`, ['ok', 'ativa']],
+    ['ml', '💛', 'Mercado Livre', s.gerador.configured ? `Conta ${s.gerador.account || '?'}` : 'Conecte o gerador de links', s.gerador.configured && s.gerador.ok ? ['ok', 'conectado'] : ['warn', s.gerador.configured ? 'sessão expirou' : 'desconectado']],
+    ['shopee', '🧡', 'Shopee', s.stores?.shopee.configured ? (s.stores.shopee.enabled ? 'Troca links e busca ofertas' : 'Troca os links dos grupos') : 'Cole o App ID e o Secret', s.stores?.shopee.configured ? ['ok', s.stores.shopee.enabled ? 'buscando' : 'conectada'] : ['warn', 'configurar'], true],
+    ['amazon', '📦', 'Amazon', s.stores?.amazon.tag ? `Tag ${s.stores.amazon.tag}` : 'Coloque sua tag de associado', s.stores?.amazon.tag ? ['ok', 'configurada'] : ['warn', 'configurar'], true],
+  ];
+  setHtml('tools', tools.map(([id, ic, name, desc, [cls, label], isNew]) => `
+    <button class="tool" onclick="goCfg('${id}')">
+      <span class="t-top"><span class="t-ic">${ic}</span><span class="pill ${cls}">${esc(label)}</span></span>
+      <b>${esc(name)}${isNew ? ' <span class="t-new">novo</span>' : ''}</b><small>${esc(desc)}</small>
+    </button>`).join(''));
+  $('filtersPill').textContent = nf ? `${nf} regra(s)` : 'sem filtro';
+  $('filtersPill').className = `pill ${nf ? 'ok' : ''}`;
+  $('couponsPill').textContent = mine ? `${mine} cupom(ns) seu(s)` : 'sem cupom seu';
+  $('couponsPill').className = `pill ${mine ? 'ok' : 'warn'}`;
+  showPaused(!!s.posting.paused);
+  if (!remoteFilled) $('rEnabledLabel').textContent = s.remote?.enabled ? 'Ligado' : 'Desligado';
+  const st = s.remote?.state;
+  $('rStatus').innerHTML = s.remote?.enabled
+    ? (st?.last ? `Último comando às ${new Date(st.last.at).toLocaleTimeString('pt-BR')}: <b>${esc(st.last.text)}</b>` : 'Ligado. Mande <b>ajuda</b> no grupo para testar.')
+    : '';
+}
+function goCfg(id) {
+  const el = $('cfg-' + id);
+  if (!el) return;
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+}
+
+function showPaused(paused) {
+  $('pAuto').checked = !paused;
+  $('pAutoLabel').textContent = paused ? 'Pausada' : 'Postando';
+  $('pausedBanner').hidden = !paused;
+}
+function togglePaused(input) {
+  const paused = !input.checked;
+  showPaused(paused);
+  return busy(null, '', async () => {
+    try {
+      await api('/api/posting/paused', { method: 'POST', body: JSON.stringify({ paused }) });
+      toast(paused ? 'Postagem automática pausada.' : 'Postagem automática ligada.');
+      await refresh();
+    } catch (err) { showPaused(!paused); throw err; }
+  });
+}
+
+// ---- cupons
+let couponsLoaded = false;
+async function loadCouponRules() {
+  if (couponsLoaded) return;
+  const r = await api('/api/coupon-rules');
+  $('cMine').innerHTML = r.stores.map((s, i) => `<div><label>${esc(s)}</label><input id="cMine${i}" data-store="${esc(s)}" class="code-in" placeholder="Ex.: SEU10" value="${esc(r.mine[s] || '')}" oninput="this.value=this.value.toUpperCase();syncSwap()"></div>`).join('');
+  makeChips('cReplace', { codes: true, placeholder: 'Ex.: JOAO10 e Enter' }).set(r.replace);
+  makeChips('cRemove', { codes: true, tone: 'danger', placeholder: 'Ex.: ACELERA15 e Enter' }).set(r.remove);
+  syncSwap();
+  couponsLoaded = true;
+}
+function syncSwap() {
+  const first = [...document.querySelectorAll('#cMine input')].map((i) => i.value.trim()).find(Boolean);
+  $('swapMine').textContent = first || 'SEU10';
+}
+function saveCouponRules(btn) {
+  return busy(btn, 'Salvando...', async () => {
+    const mine = {};
+    document.querySelectorAll('#cMine input').forEach((i) => (mine[i.dataset.store] = i.value.trim()));
+    const r = await api('/api/coupon-rules', { method: 'POST', body: JSON.stringify({ mine, replace: makeChips('cReplace').get(), remove: makeChips('cRemove').get() }) });
+    makeChips('cReplace').set(r.rules.replace);
+    makeChips('cRemove').set(r.rules.remove);
+    const text = `Salvo! ${r.rules.replace.length} cupom(ns) para trocar, ${r.rules.remove.length} proibido(s).`;
+    $('couponsMsg').innerHTML = `<span class="ok-text">✓ ${esc(text)}</span>`;
+    toast(text);
+    await refresh();
+  });
+}
+/** Botões de "Cupons encontrados" (Início). */
+async function setCouponKind(code, kind) {
+  await busy(null, '', async () => {
+    await api(`/api/coupons/${encodeURIComponent(code)}/kind`, { method: 'POST', body: JSON.stringify({ kind }) });
+    couponsLoaded = false;
+    toast({ replace: `${code}: vai virar o seu cupom.`, remove: `${code}: vai sair das mensagens.`, keep: `${code}: continua como veio.` }[kind]);
+    await refresh();
+    if (tab === 'config') quiet(loadCouponRules)();
+  });
+}
+
+// ---- controle pelo WhatsApp
+let remoteFilled = false;
+async function loadRemote(force = false) {
+  if (remoteFilled && !force) return;
+  const [r, groups] = await Promise.all([api('/api/remote'), api('/api/groups').catch(() => [])]);
+  const blocked = new Set([...activeGroups, ...sourceGroups]);
+  const opts = groups.map((g) => `<option value="${esc(g.id)}" ${blocked.has(g.id) ? 'disabled' : ''}>${esc(g.name)}${g.size ? ` (${g.size})` : ''}${blocked.has(g.id) ? ' · já usado' : ''}</option>`);
+  $('rGroup').innerHTML = `<option value="">${groups.length ? 'Escolha o grupo' : 'Conecte o WhatsApp para ver os grupos'}</option>${opts.join('')}`;
+  $('rGroup').value = r.group || '';
+  $('rEnabled').checked = !!r.enabled;
+  $('rEnabledLabel').textContent = r.enabled ? 'Ligado' : 'Desligado';
+  $('rEnabled').onchange = () => ($('rEnabledLabel').textContent = $('rEnabled').checked ? 'Ligado' : 'Desligado');
+  remoteFilled = true;
+  if (force) toast(`${groups.length} grupo(s) carregado(s).`);
+}
+function saveRemote(btn) {
+  return busy(btn, 'Salvando...', async () => {
+    const r = await api('/api/remote', { method: 'POST', body: JSON.stringify({ enabled: $('rEnabled').checked, group: $('rGroup').value }) });
+    toast(r.remote.enabled ? 'Controle ligado! Mande "ajuda" no grupo para testar.' : 'Controle pelo WhatsApp desligado.');
+    await refresh();
+  });
+}
+
+// ---- lojas: Shopee e Amazon
+let storesLoaded = false;
+function showStores(st) {
+  const s = st.shopee;
+  const test = s.test ? (s.test.ok ? '<span class="ok-text">✓ Conta testada: o link de afiliado foi gerado.</span>' : `<span class="err-text">✕ A Shopee recusou: ${esc(s.test.error)}</span>`) : '';
+  $('sStatus').innerHTML = `<span class="pill ${s.appId && s.hasSecret ? 'ok' : ''}">${s.appId && s.hasSecret ? 'conta configurada' : 'não configurada'}</span>
+    <span class="pill ${s.enabled ? 'ok' : ''}">${s.enabled ? 'busca ligada' : 'busca desligada'}</span>
+    ${s.lastSearch && s.enabled ? `<span class="muted"> · última busca às ${new Date(s.lastSearch).toLocaleTimeString('pt-BR')}</span>` : ''}
+    ${test ? `<div style="margin-top:6px">${test}</div>` : ''}`;
+  $('sSecret').placeholder = s.hasSecret ? '•••••••• (salvo; cole outro para trocar)' : 'Cole o Secret';
+  const tag = st.amazon.tag;
+  $('amazonPill').textContent = tag ? 'tag configurada' : 'sem tag';
+  $('amazonPill').className = `pill ${tag ? 'ok' : 'warn'}`;
+  $('aSample').innerHTML = tag ? `Exemplo de link: <span class="code">amazon.com.br/dp/…?tag=${esc(tag)}</span>` : '';
+}
+async function loadStores(force = false) {
+  if (storesLoaded && !force) return;
+  const st = await api('/api/stores');
+  const s = st.shopee;
+  $('sEnabled').checked = s.enabled;
+  $('sAppId').value = s.appId;
+  $('sSecret').value = '';
+  makeChips('sKeywords', { placeholder: 'Ex.: air fryer e Enter' }).set(s.keywords);
+  $('sMinDisc').value = s.minDiscount; $('sMinComm').value = String(s.minCommissionPct).replace('.', ',');
+  $('sMinSales').value = s.minSales; $('sMinRating').value = String(s.minRating).replace('.', ',');
+  $('sEvery').value = s.searchEveryMinutes;
+  $('aTag').value = st.amazon.tag;
+  showStores(st);
+  storesLoaded = true;
+}
+function saveShopee(btn, test = false) {
+  return busy(btn, test ? 'Testando...' : 'Salvando...', async () => {
+    const st = await api('/api/stores/shopee', { method: 'POST', body: JSON.stringify({
+      enabled: $('sEnabled').checked, appId: $('sAppId').value, secret: $('sSecret').value, keywords: makeChips('sKeywords').get(),
+      minDiscount: $('sMinDisc').value, minCommissionPct: $('sMinComm').value, minSales: $('sMinSales').value,
+      minRating: $('sMinRating').value, searchEveryMinutes: $('sEvery').value, test,
+    }) });
+    $('sSecret').value = '';
+    showStores(st);
+    const t = st.shopee.test;
+    if (t && Date.now() - t.at < 30e3 && !t.ok) toast(`Shopee salva, mas a conta não funcionou: ${t.error}`, 'err');
+    else toast(t?.ok && Date.now() - t.at < 30e3 ? 'Shopee salva e conta testada!' : 'Shopee salva!');
+    $('shopeeMsg').innerHTML = '<span class="ok-text">✓ Salvo</span>';
+    await refresh();
+  });
+}
+function saveAmazon(btn) {
+  return busy(btn, 'Salvando...', async () => {
+    const st = await api('/api/stores/amazon', { method: 'POST', body: JSON.stringify({ tag: $('aTag').value }) });
+    showStores(st);
+    toast(st.amazon.tag ? `Amazon salva: tag ${st.amazon.tag}.` : 'Tag da Amazon removida.');
+    $('amazonMsg').innerHTML = '<span class="ok-text">✓ Salvo</span>';
+    await refresh();
   });
 }
 

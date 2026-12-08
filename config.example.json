@@ -8,6 +8,7 @@
   },
   "posting": {
     "groups": [],
+    "paused": false,
     "instant": true,
     "instantIntervalSeconds": 40,
     "intervalMinutes": 20,
@@ -68,6 +69,7 @@
   },
   "filters": {
     "blockWords": [],
+    "requireWords": [],
     "minPrice": 0,
     "maxPrice": 0,
     "minDiscount": 0,
@@ -77,5 +79,18 @@
   "alerts": {
     "enabled": true,
     "to": ""
+  },
+  "couponRules": {
+    "mine": {
+      "Mercado Livre": "",
+      "Shopee": "",
+      "Amazon": ""
+    },
+    "replace": [],
+    "remove": []
+  },
+  "remote": {
+    "enabled": false,
+    "group": ""
   }
 }
