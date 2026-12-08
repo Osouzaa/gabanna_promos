@@ -57,12 +57,16 @@ const MONEY = String.raw`R\$\s*[\d.]+(?:,\d{1,2})?`;
 // parcela: "27x R$ 135", "em até 10x de R$ 59,90", "12 x de R$ 10"
 const INSTALLMENT = new RegExp(String.raw`(\d{1,2})\s*x\s*(?:de\s*)?(${MONEY})(\s*sem\s*juros)?`, 'gi');
 
+/** "R$ 150 OFF", "R$ 20 de desconto", "em compras acima de R$ 999": o valor não é preço de produto. */
+export const isDiscountLine = (line) =>
+  /R\$\s*[\d.,]+[\s*_~]*(?:de\s+)?(?:off\b|desconto)|\bacima\s+de\b|\bem\s+compras\b|\b(?:compra|valor)\s+m[ií]nim/i.test(line);
+
 /**
  * Acha preço "de", "por" e parcelamento num texto de oferta copiada.
  * O valor da parcela nunca vira preço.
  */
 export function pricesFromText(text) {
-  const lines = String(text).split('\n').filter((l) => /R\$\s*\d/.test(l) && !/cupo[mn]/i.test(l));
+  const lines = String(text).split('\n').filter((l) => /R\$\s*\d/.test(l) && !/cupo[mn]/i.test(l) && !isDiscountLine(l));
   const joined = lines.join(' ');
 
   const inst = [...joined.matchAll(INSTALLMENT)][0];

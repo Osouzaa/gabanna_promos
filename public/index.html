@@ -1525,7 +1525,7 @@ async function loadQueueTab() {
   $('blocked').innerHTML = b.length ? b.slice(0, 40).map((o) => `
     <div class="item q">${o.thumb ? `<img src="${esc(o.thumb)}" alt="">` : ''}
       <div class="qbody">
-        <div class="qhead"><span class="badge red">${esc(o.blockedReason)}</span><span class="muted">${new Date(o.createdAt).toLocaleString('pt-BR')}</span></div>
+        <div class="qhead"><span class="badge red">${esc(o.blockedReason)}</span><span class="muted">${new Date(o.createdAt).toLocaleString('pt-BR')}</span>${o.sourceUrl ? `<a href="${esc(o.sourceUrl)}" target="_blank" rel="noopener noreferrer">abrir link original</a>` : ''}</div>
         <pre onclick="this.closest('.q').classList.toggle('open')">${esc(o.preview)}</pre>
       </div>
       <div class="qactions">

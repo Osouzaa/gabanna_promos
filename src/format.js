@@ -3,6 +3,7 @@
 // variável do bloco tem valor e o bloco está ligado.
 import { config } from './config.js';
 import { productName } from './card.js';
+import { stripPromo } from './filters.js';
 
 const brl = (n) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -27,7 +28,8 @@ export const TEMPLATE_STORES = ['Mercado Livre', 'Shopee', 'Amazon'];
 
 /** Nome curto do produto, sem a marcação do WhatsApp, cortado numa palavra inteira. */
 export function shortTitle(name, max = 60) {
-  const t = String(name || '').replace(/[*_~]/g, '').replace(/\s+/g, ' ').trim();
+  // sem marcação do WhatsApp e sem os emojis do começo (o modelo já põe o dele)
+  const t = String(name || '').replace(/[*_~]/g, '').replace(/^[\p{Extended_Pictographic}️‍\s]+/u, '').replace(/\s+/g, ' ').trim();
   if (t.length <= max) return t;
   const cut = t.slice(0, max + 1);
   return cut.slice(0, cut.lastIndexOf(' ') > max / 2 ? cut.lastIndexOf(' ') : max).replace(/[\s,.:;|–-]+$/, '');
@@ -63,6 +65,7 @@ export const templateFor = (store) => config.message?.templates?.[store]?.trim()
 
 export function formatOffer(o) {
   // mensagem com vários produtos, sem preço legível ou editada por você: sai como está
-  if (o.text && !o.templated) return o.text;
+  // limpa também as copiadas que já estavam na fila; texto que você editou não é mexido
+  if (o.text && !o.templated) return o.clone && !o.edited ? stripPromo(o.text) : o.text;
   return renderTemplate(templateFor(o.store), templateVars(o), config.message?.blocks);
 }

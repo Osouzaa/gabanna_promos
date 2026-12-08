@@ -5,7 +5,7 @@ import { downloadMediaMessage, normalizeMessageContent } from 'baileys';
 import { config } from './config.js';
 import { DATA_DIR } from './paths.js';
 import { enqueue, wasSeenRecently, recordCoupon, addBlocked, isExpired } from './db.js';
-import { checkFilters } from './filters.js';
+import { checkFilters, stripPromo } from './filters.js';
 import { applyCouponRules, extractCoupons } from './coupons.js';
 import { pricesFromText } from './card.js';
 import { isMlUrl, toMyMlLink } from './sources/mercadolivre.js';
@@ -205,6 +205,7 @@ export async function processText({ text, jid = '', receivedAt = Date.now() }) {
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
+  newText = stripPromo(newText);
 
   // Cupons: público fica; de outro afiliado vira o seu; de programa exclusivo sai.
   const seenCoupons = extractCoupons(newText); // como vieram no grupo
@@ -222,11 +223,12 @@ export async function processText({ text, jid = '', receivedAt = Date.now() }) {
     key: first.key,
     store: first.store,
     title,
-    productName: first.productTitle || null,
+    // link que abre outro produto: nada dele (nome, foto, modelo) pode se misturar com a mensagem
+    productName: first.mismatch ? null : first.productTitle || null,
     text: newText,
-    templated: !!parsed,
+    templated: !!parsed && !first.mismatch,
     imagePath: null,
-    imageUrl: first.image || null, // foto da vitrine do ML (a da mensagem tem preferência)
+    imageUrl: first.mismatch ? null : first.image || null, // foto da vitrine do ML (a da mensagem tem preferência)
     link: first.link,
     sourceUrl: first.sourceUrl, // link original do grupo (para conferir casos estranhos)
     sourceGroup: jid, // de qual grupo veio (relatório)

@@ -227,6 +227,7 @@ export function startServer() {
       if (!b.text.includes(o.link)) return res.status(400).json({ error: 'O texto precisa continuar com o link da oferta' });
       fields.text = b.text.trim();
       fields.templated = false;
+      fields.edited = true;
     }
     if ('price' in b) fields.price = money(b.price);
     if ('oldPrice' in b) fields.oldPrice = money(b.oldPrice);

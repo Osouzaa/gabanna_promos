@@ -5,6 +5,25 @@ import { config } from './config.js';
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const brl = (n) => Number(n).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
+// Propaganda de quem postou no grupo copiado: nunca pode sair no seu.
+const PROMO = [
+  /(^|[\s(:*_~])@[a-z0-9._]{3,}/, // @perfil
+  /\b(siga|sigam|segue|seguem|acompanhe|acompanhem|curta|curtam)\b.*\b(perfil|pagina|canal|grupo|insta\w*|tiktok|redes?|gente)\b/,
+  /\b(nosso|nossa|nossos|meu|minha)\s+(grupos?|perfil|canal|pagina|insta\w*|tiktok|redes?)\b/,
+  /\b(entre|entrem|participe|participem|convide|convidem|compartilhe|compartilhem)\b.*\b(grupos?|canal|amig\w*)\b/,
+  /^[^a-z0-9]*(instagram|insta|tiktok|telegram|youtube)\s*:/,
+];
+
+/** Tira do texto as linhas de propaganda (linha com link fica: o link é o seu). */
+export function stripPromo(text) {
+  return String(text || '')
+    .split('\n')
+    .filter((line) => /https?:\/\//.test(line) || !PROMO.some((re) => re.test(norm(line))))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 export const FILTER_DEFAULTS = { blockWords: [], requireWords: [], minPrice: 0, maxPrice: 0, minDiscount: 0, onlyWithCoupon: false, priority: 'recent' };
 
 export function filters() {

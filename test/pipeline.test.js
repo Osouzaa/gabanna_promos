@@ -102,6 +102,7 @@ test('filtro e loja não suportada', async () => {
 test('modelo: bloco desligado e título cortado numa palavra', () => {
   assert.equal(renderTemplate('{{#cupom}}c {cupom}{{/cupom}}{link}', { cupom: 'X', link: 'l' }, { cupom: false }), 'l');
   assert.equal(shortTitle('Cafeteira elétrica programável inox', 20), 'Cafeteira elétrica');
+  assert.equal(shortTitle('*🛍️ Tênis Corrida*'), 'Tênis Corrida');
 });
 
 test('editar o cupom troca o código no texto pronto', () => {
@@ -117,4 +118,27 @@ test('produto já postado pode voltar; com repeatHours, espera', async () => {
   config.clone.repeatHours = 24;
   assert.equal((await processText({ text: msg() })).action, 'ignored');
   config.clone.repeatHours = 0;
+});
+
+test('anúncio de desconto não vira preço de produto', async () => {
+  const r = await processText({ text: `COFFEE ESPORTES\nR$150 OFF em compras acima de R$999\n${LINK}` });
+  assert.equal(r.offer.price, null);
+  assert.equal(r.offer.templated, false);
+  assert.match(formatOffer(r.offer), /R\$150 OFF em compras acima de R\$999/);
+  const real = await processText({ text: `Mouse\nR$ 20 de desconto\nPor R$ 80\n${LINK}` });
+  assert.equal(real.offer.price, 80);
+});
+
+test('propaganda de outro perfil nunca sai no post', async () => {
+  const ad = '💗 Oi, sigam nosso perfil do Instagram: @promoscjessi';
+  // oferta normal, mensagem que mantém o texto original e oferta que já estava na fila
+  for (const text of [`${msg('PUBLICO5')}\n\n${ad}`, `Kit panelas\nR$ 100 R$ 150 R$ 200\n${LINK}\n${ad}`]) {
+    const r = await processText({ text });
+    assert.doesNotMatch(r.offer.text, /promoscjessi|sigam/i);
+    assert.doesNotMatch(formatOffer(r.offer), /promoscjessi|sigam/i);
+  }
+  assert.doesNotMatch(formatOffer({ clone: true, text: `Oferta\n${ad}` }), /promoscjessi/);
+  // nome de produto com palavras parecidas continua
+  const ok = await processText({ text: `Ring Light para Instagram e TikTok\nR$ 50\n${LINK}` });
+  assert.match(formatOffer(ok.offer), /Ring Light para Instagram/);
 });
