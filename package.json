@@ -8,7 +8,8 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
-    "ml-teste": "node scripts/ml-teste.js"
+    "ml-teste": "node scripts/ml-teste.js",
+    "test": "node --test"
   },
   "engines": {
     "node": ">=20"

@@ -824,6 +824,13 @@
         <div id="msg"></div>
       </section>
       <section class="card">
+        <h2><span class="ic">🧪</span>Testar mensagem</h2>
+        <p class="muted">Cole uma promoção inteira para ver a validação e o post, sem publicar nada.</p>
+        <textarea id="simText" rows="7" aria-label="Mensagem de teste"></textarea>
+        <button class="secondary" onclick="simulate(this)">Validar</button>
+        <div id="simOut" class="muted" style="margin-top:10px; overflow-wrap:anywhere"></div>
+      </section>
+      <section class="card">
         <h2><span class="ic">🔁</span>Testar conversão</h2>
         <p class="muted">Cole um link de promoção de outro grupo para ver o seu link e o produto encontrado.</p>
         <label>Link</label><input id="mlTest" placeholder="https://meli.la/...">
@@ -923,9 +930,17 @@
       <div class="row row4">
         <div id="instantRow"><label>Espera entre ofertas (segundos)</label><input id="pInstantSec" type="number" min="20" max="3600" inputmode="numeric"></div>
         <div id="normalInterval"><label>Intervalo entre posts (s, varia ±20%)</label><input id="pInterval" type="number" min="20" max="14400" inputmode="numeric"></div>
+        <div id="maxInterval"><label>Intervalo máximo (s, 0 = ±20%)</label><input id="pIntervalMax" type="number" min="0" max="14400" inputmode="numeric"></div>
+        <div id="batchRow"><label>Ofertas por vez</label><input id="pBatch" type="number" min="1" max="10" inputmode="numeric"></div>
         <div><label>Começa às (h)</label><input id="pStart" type="number" min="0" max="23" inputmode="numeric"></div>
         <div><label>Termina às (h)</label><input id="pEnd" type="number" min="1" max="24" inputmode="numeric"></div>
         <div><label>Limite por dia</label><input id="pMax" type="number" min="1" max="1000" inputmode="numeric"></div>
+      </div>
+      <p class="muted" style="margin:12px 0 0">Divisão por loja, em % (tudo vazio = segue a ordem da fila)</p>
+      <div class="row">
+        <div><label>Mercado Livre</label><input data-share="Mercado Livre" type="number" min="0" max="100" inputmode="numeric"></div>
+        <div><label>Shopee</label><input data-share="Shopee" type="number" min="0" max="100" inputmode="numeric"></div>
+        <div><label>Amazon</label><input data-share="Amazon" type="number" min="0" max="100" inputmode="numeric"></div>
       </div>
       <div class="actions"><button onclick="savePosting(this)">Salvar postagem</button><span id="postingMsg" class="muted"></span></div>
     </section>
@@ -971,7 +986,7 @@
     <section class="card cfg" id="cfg-cupons">
       <div class="cfg-head">
         <div><h2><span class="ic">🎟️</span>Cupons: sua comissão no seu bolso</h2>
-        <p class="muted">Nas ofertas copiadas de outros grupos, o robô troca o cupom de outro afiliado pelo seu e apaga os cupons proibidos. Cupom público da loja continua como veio.</p></div>
+        <p class="muted">Nas ofertas copiadas de outros grupos, o robô troca o cupom de outro afiliado pelo seu e apaga os cupons proibidos. Cupom público da loja continua como veio. O robô não procura cupom na loja: só confere o que veio na mensagem.</p></div>
         <span class="pill" id="couponsPill">—</span>
       </div>
       <div class="swap-demo" aria-hidden="true">
@@ -994,8 +1009,30 @@
           <div id="cRemove"></div>
         </div>
       </div>
+      <div class="field-box" style="margin-top:14px">
+        <div class="field-title"><span class="dot-ic ok">✓</span>Cupons públicos</div>
+        <p class="muted">Liberados: continuam na mensagem.</p>
+        <div id="cKeep"></div>
+      </div>
+      <div class="field-title" style="margin-top:16px">Regra de cada loja</div>
+      <p class="muted" style="margin:2px 0 0">O que fazer com cupom que não está em nenhuma lista, e palavras que, na linha do cupom, indicam programa exclusivo.</p>
+      <div id="cStores"></div>
       <p class="muted" style="margin:10px 0 0">💡 Dica: na aba Início, em "Cupons encontrados", dá para marcar cada cupom com um clique.</p>
       <div class="actions"><button onclick="saveCouponRules(this)">Salvar cupons</button><span id="couponsMsg" class="muted"></span></div>
+    </section>
+
+    <section class="card cfg" id="cfg-modelo">
+      <div class="cfg-head"><div><h2><span class="ic">📝</span>Modelo do post</h2>
+      <p class="muted">Um modelo por loja. Variáveis: {titulo} {preco_de} {preco_por} {desconto} {parcelas} {preco_cupom} {cupom} {link} {loja} {rodape}. O trecho entre {{#cupom}} e {{/cupom}} só aparece quando há cupom.</p></div></div>
+      <div class="split">
+        <div>
+          <label>Loja</label><select id="tStore" onchange="showTemplate()"></select>
+          <label>Modelo</label><textarea id="tText" rows="14" oninput="editTemplate()"></textarea>
+          <div id="tBlocks"></div>
+        </div>
+        <div><label>Como vai ficar</label><pre id="tPreview" style="white-space:pre-wrap"></pre></div>
+      </div>
+      <div class="actions"><button onclick="saveTemplate(this)">Salvar modelo</button><button class="secondary" onclick="resetTemplate()">Voltar ao padrão</button><span id="templateMsg" class="muted"></span></div>
     </section>
 
     <section class="card cfg" id="cfg-controle">
@@ -1022,6 +1059,9 @@
           <div class="cmd"><kbd>link</kbd><span>entra na fila</span></div>
           <div class="cmd"><kbd>link agora</kbd><span>posta na hora</span></div>
           <div class="cmd"><kbd>link cupom ABC10</kbd><span>sai com esse cupom</span></div>
+          <div class="cmd"><kbd>previa link</kbd><span>mostra o post sem publicar</span></div>
+          <div class="cmd"><kbd>converter link</kbd><span>devolve o seu link</span></div>
+          <div class="cmd"><kbd>agendar 18:30 link</kbd><span>posta nessa hora</span></div>
           <div class="cmd"><kbd>pausar</kbd><span>para a postagem automática</span></div>
           <div class="cmd"><kbd>ligar</kbd><span>volta a postar</span></div>
           <div class="cmd"><kbd>status</kbd><span>como está o robô</span></div>
@@ -1218,7 +1258,7 @@ function showTab(t, { push = true } = {}) {
   if (t === 'fila') quiet(loadQueueTab)();
   if (t === 'relatorio') quiet(loadReport)();
   if (t === 'grupos') { quiet(loadSenders)(); if (!groupsLoaded) quiet(loadGroups)(); }
-  if (t === 'config') { quiet(loadFilters)(); quiet(loadCouponRules)(); quiet(loadRemote)(); quiet(loadStores)(); }
+  if (t === 'config') { quiet(loadFilters)(); quiet(loadCouponRules)(); quiet(loadRemote)(); quiet(loadStores)(); quiet(loadTemplate)(); }
   window.scrollTo({ top: 0 });
 }
 document.querySelectorAll('nav.tabs [data-go]').forEach((b) => (b.onclick = () => showTab(b.dataset.go)));
@@ -1278,7 +1318,7 @@ async function refresh() {
     syncInstant();
     expiry = s.expiry;
     $('xCoupon').value = String(expiry.couponMaxAgeHours).replace('.', ','); $('xClone').value = String(expiry.maxAgeHours).replace('.', ',');
-    $('pInterval').value = Math.round(s.posting.intervalMinutes * 60); $('pStart').value = s.posting.startHour;
+    $('pInterval').value = Math.round(s.posting.intervalMinutes * 60); $('pIntervalMax').value = Math.round((s.posting.intervalMaxMinutes || 0) * 60); $('pBatch').value = s.posting.batchSize || 1; document.querySelectorAll('[data-share]').forEach((i) => (i.value = s.posting.storeShare?.[i.dataset.share] || '')); $('pStart').value = s.posting.startHour;
     $('pEnd').value = s.posting.endHour; $('pMax').value = s.posting.maxPerDay;
     postingFilled = true;
   }
@@ -1425,6 +1465,8 @@ function expiryBadge(o) {
   return `<span class="badge ${min <= 30 ? 'red' : ''}">vence em ${left}</span>`;
 }
 
+const checksHtml = (checks) => checks.map((c) => `<div>${c.ok ? '✅' : '⚠️'} ${esc(c.note)}</div>`).join('');
+
 function queueItem(o) {
   const disc = o.discount || o.discountPct;
   return `<div class="item q" id="q-${o.id}">
@@ -1433,13 +1475,15 @@ function queueItem(o) {
       <div class="qhead">
         <span class="pos">#${o.position}</span>
         ${o.pinnedAt ? '<span class="badge gold">no topo</span>' : ''}
-        ${o.manual ? '<span class="badge">adicionada</span>' : o.clone ? '<span class="badge">copiada</span>' : ''}
+        ${o.origin ? `<span class="badge">${esc(o.origin)}</span>` : ''}
+        ${o.scheduledAt > Date.now() ? `<span class="badge gold">agendada ${new Date(o.scheduledAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>` : ''}
         ${disc ? `<span class="badge green">-${disc}%</span>` : ''}
         ${o.coupon ? `<span class="badge gold">cupom ${esc(o.coupon)}</span>` : ''}
         ${expiryBadge(o)}
         ${linkBadge(o)}
       </div>
       <pre onclick="this.closest('.q').classList.toggle('open')" title="Clique para ver tudo">${esc(o.preview)}</pre>
+      ${o.checks?.length ? `<details class="muted"><summary>Validação</summary>${checksHtml(o.checks)}</details>` : ''}
       <div class="editbox" id="edit-${o.id}" hidden></div>
     </div>
     <div class="qactions">
@@ -1510,7 +1554,8 @@ function openEdit(id) {
       <div><label>Cupom</label><input id="e-coupon" value="${esc(o.coupon || '')}"></div>
     </div>
     <label>Foto (endereço da imagem)</label><input id="e-img" value="${esc(o.imageUrl || '')}" placeholder="${o.imagePath ? 'usando a foto da mensagem' : 'https://...'}">
-    ${o.text != null ? `<label>Texto do post (mantenha o link)</label><textarea id="e-text" rows="8">${esc(o.text)}</textarea>` : ''}
+    <label>Ou envie uma foto</label><input id="e-file" type="file" accept="image/png,image/jpeg,image/webp">
+    <label>Texto do post (mantenha o link; alterado, ele sai como você escrever)</label><textarea id="e-text" rows="8">${esc(o.preview)}</textarea>
     <div class="actions"><button onclick="saveEdit('${id}', this)">Salvar</button><button class="secondary" onclick="closeEdit()">Cancelar</button></div>`;
   box.closest('.q').classList.add('open');
   $('e-title').focus();
@@ -1519,7 +1564,17 @@ function closeEdit() { editing = null; quiet(loadQueueTab)(); }
 function saveEdit(id, btn) {
   return busy(btn, 'Salvando...', async () => {
     const body = { title: $('e-title').value, price: $('e-price').value, oldPrice: $('e-old').value, coupon: $('e-coupon').value, imageUrl: $('e-img').value };
-    if ($('e-text')) body.text = $('e-text').value;
+    // só manda o texto se você mexeu: senão ele continua seguindo o modelo
+    if ($('e-text').value !== $('e-text').defaultValue) body.text = $('e-text').value;
+    const file = $('e-file').files[0];
+    if (file) {
+      body.imageData = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      });
+    }
     await api('/api/queue/' + id, { method: 'PATCH', body: JSON.stringify(body) });
     toast('Oferta atualizada.');
     editing = null;
@@ -1605,9 +1660,9 @@ function searchNow(btn) {
 function couponKindHtml(x) {
   const c = esc(x.code);
   if (x.kind === 'mine') return '<span class="badge green">seu cupom</span>';
-  const badge = { replace: '<span class="badge gold">⇄ vira o seu</span>', remove: '<span class="badge red">✕ proibido</span>' }[x.kind] || '';
+  const badge = { keep: '<span class="badge green">público</span>', replace: '<span class="badge gold">⇄ vira o seu</span>', remove: '<span class="badge red">✕ exclusivo</span>' }[x.kind] || '';
   const btn = (kind, label) => `<button class="secondary" onclick="setCouponKind('${c}', '${kind}')">${label}</button>`;
-  return badge + (x.kind !== 'replace' ? btn('replace', 'é de outro afiliado') : '') + (x.kind !== 'remove' ? btn('remove', 'proibir') : '') + (x.kind ? btn('keep', 'deixar como veio') : '');
+  return badge + [['keep', 'é público'], ['replace', 'é de outro afiliado'], ['remove', 'é exclusivo']].filter(([k]) => k !== x.kind).map(([k, l]) => btn(k, l)).join('') + (x.kind ? btn('reset', 'sem regra') : '');
 }
 async function copyCode(code, btn) {
   try { await navigator.clipboard.writeText(code); btn.textContent = 'copiado'; } catch { prompt('Copie o cupom:', code); }
@@ -1837,6 +1892,8 @@ function syncInstant() {
   const on = $('pInstant').checked;
   $('instantRow').hidden = !on;
   $('normalInterval').hidden = on;
+  $('maxInterval').hidden = on;
+  $('batchRow').hidden = on;
 }
 
 let expiry = null; // validade salva no servidor
@@ -1858,7 +1915,7 @@ async function saveExpiry(btn) {
 }
 function savePosting(btn) {
   return busy(btn, 'Salvando...', async () => {
-    const body = { intervalSeconds: $('pInterval').value, startHour: $('pStart').value, endHour: $('pEnd').value, maxPerDay: $('pMax').value, instant: $('pInstant').checked, instantIntervalSeconds: $('pInstantSec').value };
+    const body = { intervalSeconds: $('pInterval').value, startHour: $('pStart').value, endHour: $('pEnd').value, maxPerDay: $('pMax').value, instant: $('pInstant').checked, instantIntervalSeconds: $('pInstantSec').value, intervalMaxSeconds: $('pIntervalMax').value, batchSize: $('pBatch').value, storeShare: Object.fromEntries([...document.querySelectorAll('[data-share]')].map((i) => [i.dataset.share, i.value])) };
     const r = await api('/api/posting', { method: 'POST', body: JSON.stringify(body) });
     const text = `Salvo! ${postingText(r.posting)}`;
     $('postingMsg').innerHTML = `<span class="ok-text">✓ ${esc(text)}</span>`;
@@ -2023,12 +2080,20 @@ function togglePaused(input) {
 
 // ---- cupons
 let couponsLoaded = false;
+let couponStores = [];
 async function loadCouponRules() {
   if (couponsLoaded) return;
   const r = await api('/api/coupon-rules');
   $('cMine').innerHTML = r.stores.map((s, i) => `<div><label>${esc(s)}</label><input id="cMine${i}" data-store="${esc(s)}" class="code-in" placeholder="Ex.: SEU10" value="${esc(r.mine[s] || '')}" oninput="this.value=this.value.toUpperCase();syncSwap()"></div>`).join('');
   makeChips('cReplace', { codes: true, placeholder: 'Ex.: JOAO10 e Enter' }).set(r.replace);
   makeChips('cRemove', { codes: true, tone: 'danger', placeholder: 'Ex.: ACELERA15 e Enter' }).set(r.remove);
+  makeChips('cKeep', { codes: true, tone: 'good', placeholder: 'Ex.: TODOSITE e Enter' }).set(r.keep);
+  $('cStores').innerHTML = r.stores.map((s, i) => `<div class="row"><div><label>${esc(s)}: cupom sem regra</label><select id="cUnknown${i}"><option value="keep">Manter</option><option value="remove">Remover</option><option value="review">Revisar (vai para Barradas)</option></select></div><div><label>Palavras de programa exclusivo</label><div id="cWords${i}"></div></div></div>`).join('');
+  r.stores.forEach((s, i) => {
+    $('cUnknown' + i).value = r.storeRules[s].unknown;
+    makeChips('cWords' + i, { tone: 'danger', placeholder: 'Ex.: acelera e Enter' }).set(r.storeRules[s].exclusiveWords);
+  });
+  couponStores = r.stores;
   syncSwap();
   couponsLoaded = true;
 }
@@ -2040,7 +2105,11 @@ function saveCouponRules(btn) {
   return busy(btn, 'Salvando...', async () => {
     const mine = {};
     document.querySelectorAll('#cMine input').forEach((i) => (mine[i.dataset.store] = i.value.trim()));
-    const r = await api('/api/coupon-rules', { method: 'POST', body: JSON.stringify({ mine, replace: makeChips('cReplace').get(), remove: makeChips('cRemove').get() }) });
+    const r = await api('/api/coupon-rules', { method: 'POST', body: JSON.stringify({
+      mine, keep: makeChips('cKeep').get(), replace: makeChips('cReplace').get(), remove: makeChips('cRemove').get(),
+      storeRules: Object.fromEntries(couponStores.map((s, i) => [s, { unknown: $('cUnknown' + i).value, exclusiveWords: makeChips('cWords' + i).get() }])),
+    }) });
+    makeChips('cKeep').set(r.rules.keep);
     makeChips('cReplace').set(r.rules.replace);
     makeChips('cRemove').set(r.rules.remove);
     const text = `Salvo! ${r.rules.replace.length} cupom(ns) para trocar, ${r.rules.remove.length} proibido(s).`;
@@ -2054,9 +2123,54 @@ async function setCouponKind(code, kind) {
   await busy(null, '', async () => {
     await api(`/api/coupons/${encodeURIComponent(code)}/kind`, { method: 'POST', body: JSON.stringify({ kind }) });
     couponsLoaded = false;
-    toast({ replace: `${code}: vai virar o seu cupom.`, remove: `${code}: vai sair das mensagens.`, keep: `${code}: continua como veio.` }[kind]);
+    toast({ replace: `${code}: vai virar o seu cupom.`, remove: `${code}: vai sair das mensagens.`, keep: `${code}: público, continua na mensagem.`, reset: `${code}: sem regra.` }[kind]);
     await refresh();
     if (tab === 'config') quiet(loadCouponRules)();
+  });
+}
+
+// ---- modelo do post
+let tpl = null;
+let tplTimer = null;
+async function loadTemplate() {
+  if (tpl) return;
+  tpl = await api('/api/template');
+  $('tStore').innerHTML = tpl.stores.map((s) => `<option>${esc(s)}</option>`).join('');
+  const names = { preco_de: 'Preço "De"', desconto: '% de desconto', parcelas: 'Parcelas', preco_cupom: 'Preço com cupom', cupom: 'Cupom', rodape: 'Aviso no rodapé' };
+  $('tBlocks').innerHTML = Object.entries(tpl.blocks).map(([k, on]) => `<label style="display:inline-flex;gap:6px;margin-right:14px"><input type="checkbox" data-block="${k}" ${on ? 'checked' : ''} onchange="editTemplate()" style="width:auto">${esc(names[k] || k)}</label>`).join('');
+  showTemplate();
+}
+const blockState = () => Object.fromEntries([...document.querySelectorAll('[data-block]')].map((i) => [i.dataset.block, i.checked]));
+function showTemplate() {
+  $('tText').value = tpl.templates[$('tStore').value];
+  previewTemplate();
+}
+function editTemplate() {
+  tpl.templates[$('tStore').value] = $('tText').value;
+  clearTimeout(tplTimer);
+  tplTimer = setTimeout(previewTemplate, 300);
+}
+const previewTemplate = () => quiet(async () => {
+  const r = await api('/api/template/preview', { method: 'POST', body: JSON.stringify({ store: $('tStore').value, template: $('tText').value, blocks: blockState() }) });
+  $('tPreview').textContent = r.text;
+})();
+function resetTemplate() {
+  $('tText').value = tpl.default;
+  editTemplate();
+}
+function saveTemplate(btn) {
+  return busy(btn, 'Salvando...', async () => {
+    await api('/api/template', { method: 'POST', body: JSON.stringify({ templates: tpl.templates, blocks: blockState() }) });
+    $('templateMsg').innerHTML = '<span class="ok-text">✓ Salvo!</span>';
+    toast('Modelo do post salvo.');
+  });
+}
+
+function simulate(btn) {
+  return busy(btn, 'Validando...', async () => {
+    const r = await api('/api/simulate', { method: 'POST', body: JSON.stringify({ text: $('simText').value }) });
+    const label = { queue: '✅ Entraria na fila', blocked: '🚫 Iria para Barradas', ignored: '🙈 Seria ignorada' }[r.action];
+    $('simOut').innerHTML = `<b>${label}</b>${checksHtml(r.checks)}${r.post ? `<pre style="white-space:pre-wrap">${esc(r.post)}</pre>` : ''}`;
   });
 }
 

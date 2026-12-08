@@ -6,6 +6,7 @@ import { config, saveConfig } from './config.js';
 import { sendText } from './whatsapp.js';
 import { addManual } from './sources/manual.js';
 import { postNext, queueMode } from './scheduler.js';
+import { formatOffer } from './format.js';
 import { getQueue, orderedQueue, postedToday } from './db.js';
 import { cleanCode } from './coupons.js';
 
@@ -45,6 +46,9 @@ const HELP = [
   '🔗 Mande um *link* → entra na fila',
   '⚡ Link + *agora* → posta na hora',
   '🎟️ Link + *cupom CODIGO* → sai com esse cupom',
+  '👀 *previa* + link → mostra o post sem publicar',
+  '🔁 *converter* + link → devolve o seu link',
+  '🕒 *agendar 18:30* + link → posta nessa hora',
   '⏸️ *pausar* → para a postagem automática',
   '▶️ *ligar* → volta a postar',
   '📊 *status* → como está o robô',
@@ -114,18 +118,38 @@ export async function handleRemote(sock, msg) {
 
 async function addLinks(jid, text, cmd, urls) {
     const now = /\bagora\b/.test(cmd);
+    const preview = /^previa\b/.test(cmd);
+    const convertOnly = /^converter\b/.test(cmd);
+    let scheduledAt = null;
+    if (/^agendar\b/.test(cmd)) {
+      const at = cmd.match(/^agendar\s+([01]?\d|2[0-3])(?:[:h]([0-5]\d))?h?\s/);
+      if (!at) return reply(jid, 'Para agendar: *agendar 18:30* e o link.');
+      scheduledAt = new Date().setHours(Number(at[1]), Number(at[2] || 0), 0, 0);
+      if (scheduledAt <= Date.now()) scheduledAt += 86400e3; // hora que já passou: amanhã
+    }
     const coupon = cleanCode(text.match(/cupo[mn]\s*:?\s*\*?([A-Za-z0-9-]{3,30})/i)?.[1]) || null;
     const lines = [];
     for (const link of urls) {
       try {
-        const res = await addManual({ link, coupon });
+        const res = await addManual({ link, coupon, scheduledAt }, { dryRun: preview || convertOnly });
+        if (preview) {
+          lines.push(formatOffer(res.offer));
+          continue;
+        }
+        if (convertOnly) {
+          // sem identificação de afiliado o link volta igual: avisa em vez de dizer que é seu
+          lines.push(res.offer.link === link ? `⚠️ Não consegui converter esse link:\n${link}` : res.offer.link);
+          continue;
+        }
         if (!res.ok) {
           lines.push(`⚠️ Já está na fila ou foi postado nos últimos 7 dias:\n${res.offer.title.slice(0, 80)}`);
           continue;
         }
         const o = res.offer;
         const info = `*${o.title.slice(0, 80)}*${o.price ? `\n${brl(o.price)}` : ''}${o.coupon ? ` · cupom ${o.coupon}` : ''}`;
-        if (now) {
+        if (scheduledAt) {
+          lines.push(`🕒 Agendada para ${new Date(scheduledAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}:\n${info}`);
+        } else if (now) {
           const q = getQueue().find((x) => x.key === o.key);
           const sent = q ? await postNext({ force: true, id: q.id }) : { ok: false, reason: 'não achei na fila' };
           lines.push(sent.ok ? `✅ Postado em ${sent.sent} grupo(s):\n${info}` : `⚠️ Entrou na fila, mas não postou agora (${sent.reason}):\n${info}`);

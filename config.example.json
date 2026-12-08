@@ -18,7 +18,10 @@
     "delayBetweenGroupsSeconds": [
       8,
       20
-    ]
+    ],
+    "intervalMaxMinutes": 0,
+    "batchSize": 1,
+    "storeShare": {}
   },
   "shopee": {
     "enabled": false,
@@ -62,7 +65,21 @@
   "message": {
     "card": true,
     "imageMode": "preview",
-    "footer": "⚠️ Preço e estoque podem mudar a qualquer momento."
+    "footer": "⚠️ Preço e estoque podem mudar a qualquer momento.",
+    "titleMax": 60,
+    "templates": {
+      "Mercado Livre": "",
+      "Shopee": "",
+      "Amazon": ""
+    },
+    "blocks": {
+      "preco_de": true,
+      "desconto": false,
+      "parcelas": false,
+      "preco_cupom": true,
+      "cupom": true,
+      "rodape": true
+    }
   },
   "coupons": {
     "keepDays": 7
@@ -87,7 +104,24 @@
       "Amazon": ""
     },
     "replace": [],
-    "remove": []
+    "remove": [],
+    "keep": [],
+    "stores": {
+      "Mercado Livre": {
+        "unknown": "keep",
+        "exclusiveWords": []
+      },
+      "Shopee": {
+        "unknown": "keep",
+        "exclusiveWords": [
+          "acelera"
+        ]
+      },
+      "Amazon": {
+        "unknown": "keep",
+        "exclusiveWords": []
+      }
+    }
   },
   "remote": {
     "enabled": false,

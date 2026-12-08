@@ -8,11 +8,11 @@ import { wa, listGroups, reconnectWhatsApp, resetWhatsApp } from './whatsapp.js'
 import {
   getQueue, getHistory, removeFromQueue, postedToday, getCoupons, removeCoupon,
   orderedQueue, getOffer, updateOffer, pinOffer, getBlocked, releaseBlocked, removeBlocked, getStats,
-  expiresAt, expiredToday, pruneQueue,
+  expiresAt, expiredToday, pruneQueue, scheduledOffers,
 } from './db.js';
 import { filters } from './filters.js';
 import { buildReport } from './report.js';
-import { couponRules, couponKind, cleanCode, COUPON_STORES } from './coupons.js';
+import { couponRules, couponKind, cleanCode, applyCouponRules, setCouponInText, COUPON_STORES, UNKNOWN_ACTIONS } from './coupons.js';
 import { remoteConfig, remoteState } from './remote.js';
 
 // nomes dos grupos para o relatório (consultar o WhatsApp a cada pedido é pesado)
@@ -27,8 +27,9 @@ async function cachedGroups() {
 import { addManual, linkInfo } from './sources/manual.js';
 import { collectShopee, shopeeShortLink } from './sources/shopee.js';
 import { postNext, schedulerState, queueMode } from './scheduler.js';
-import { formatOffer } from './format.js';
-import { cloneStats, MEDIA_DIR, recentSenders } from './clone.js';
+import { formatOffer, renderTemplate, templateVars, templateFor, DEFAULT_TEMPLATE, TEMPLATE_STORES, TEMPLATE_BLOCKS } from './format.js';
+import { cloneStats, MEDIA_DIR, recentSenders, processText } from './clone.js';
+import fs from 'node:fs';
 import { cardData, renderCard, deleteCard } from './card.js';
 import { geradorStatus, generateMeliLink, saveGeradorCurl } from './sources/mlgerador.js';
 import { heartbeat } from './heartbeat.js';
@@ -181,9 +182,19 @@ export function startServer() {
   });
 
   // Fila paginada, na ordem em que vai sair (posição 1 = próxima).
-  app.get('/api/queue', (req, res) => {
+  const originOf = (o, names) => (o.clone ? names[o.sourceGroup] || 'grupo copiado' : o.manual ? 'painel ou controle' : 'busca Shopee');
+  const groupNames = async () => {
+    try {
+      return Object.fromEntries((await cachedGroups()).map((g) => [g.id, g.name]));
+    } catch {
+      return {};
+    }
+  };
+  app.get('/api/queue', async (req, res) => {
     pruneQueue();
-    const all = [...orderedQueue(queueMode()), ...getQueue().filter((q) => q.waitingLink)];
+    const names = await groupNames();
+    const later = scheduledOffers().filter((q) => q.scheduledAt > Date.now());
+    const all = [...orderedQueue(queueMode()), ...later, ...getQueue().filter((q) => q.waitingLink)];
     const clamp = (v, min, max) => Math.min(Math.max(Math.floor(Number(v)) || min, min), max);
     const pageSize = req.query.pageSize ? clamp(req.query.pageSize, 1, 100) : 10;
     const pages = Math.max(1, Math.ceil(all.length / pageSize));
@@ -191,7 +202,7 @@ export function startServer() {
     const start = (page - 1) * pageSize;
     const items = all
       .slice(start, start + pageSize)
-      .map((o, i) => ({ ...o, position: start + i + 1, expiresAt: expiresAt(o), preview: formatOffer(o), thumb: thumb(o) }));
+      .map((o, i) => ({ ...o, position: start + i + 1, expiresAt: expiresAt(o), preview: formatOffer(o), thumb: thumb(o), origin: originOf(o, names) }));
     res.json({ items, total: all.length, page, pages });
   });
 
@@ -206,10 +217,16 @@ export function startServer() {
       return Number.isFinite(n) && n > 0 ? n : null;
     };
     const fields = {};
-    if (typeof b.title === 'string' && b.title.trim()) fields.title = b.title.trim().slice(0, 160);
-    if (typeof b.text === 'string' && o.text != null) {
+    if (typeof b.title === 'string' && b.title.trim() && b.title.trim() !== o.title) {
+      fields.title = b.title.trim().slice(0, 160);
+      fields.productName = fields.title;
+    }
+    // texto alterado à mão deixa de seguir o modelo e sai exatamente como você escreveu
+    const edited = typeof b.text === 'string' && b.text.trim() !== formatOffer(o).trim();
+    if (edited) {
       if (!b.text.includes(o.link)) return res.status(400).json({ error: 'O texto precisa continuar com o link da oferta' });
       fields.text = b.text.trim();
+      fields.templated = false;
     }
     if ('price' in b) fields.price = money(b.price);
     if ('oldPrice' in b) fields.oldPrice = money(b.oldPrice);
@@ -217,8 +234,23 @@ export function startServer() {
       fields.coupon = String(b.coupon || '').trim().toUpperCase() || null;
       // cupom novo: a validade dele conta a partir de agora
       if (fields.coupon && fields.coupon !== String(o.coupon || '').toUpperCase()) fields.couponAt = Date.now();
+      if (fields.coupon !== (o.coupon || null)) {
+        fields.coupons = null;
+        // texto que não segue o modelo: troca o código dentro dele também
+        if (o.text && !o.templated && !edited) fields.text = setCouponInText(o.text, o.coupon, fields.coupon, o.link);
+      }
     }
-    if ('imageUrl' in b) fields.imageUrl = /^https?:\/\//.test(b.imageUrl || '') ? b.imageUrl.trim() : o.imageUrl;
+    const photo = String(b.imageData || '').match(/^data:image\/(png|jpe?g|webp);base64,(.+)$/);
+    if (photo) {
+      fields.imagePath = path.join(MEDIA_DIR, `manual-${crypto.randomUUID()}.${photo[1] === 'jpeg' ? 'jpg' : photo[1]}`);
+      fs.writeFileSync(fields.imagePath, Buffer.from(photo[2], 'base64'));
+      if (o.imagePath) fs.rm(o.imagePath, { force: true }, () => {});
+    }
+    if (!photo && /^https?:\/\//.test(b.imageUrl || '') && b.imageUrl.trim() !== o.imageUrl) {
+      fields.imageUrl = b.imageUrl.trim();
+      fields.imagePath = null; // o endereço novo vale mais que a foto da mensagem
+      if (o.imagePath) fs.rm(o.imagePath, { force: true }, () => {});
+    }
     const p = fields.price ?? o.price;
     const op = 'oldPrice' in fields ? fields.oldPrice : o.oldPrice;
     fields.discount = p && op && op > p ? Math.round((1 - p / op) * 100) : null;
@@ -240,7 +272,13 @@ export function startServer() {
     res.json(getBlocked().map((o) => ({ ...o, preview: formatOffer(o), thumb: thumb(o) })));
   });
   app.post('/api/blocked/:id/release', (req, res) => {
-    const r = releaseBlocked(req.params.id);
+    // aplica de novo as regras de cupom: o que você classificou depois de barrar já vale
+    const r = releaseBlocked(req.params.id, (o) => {
+      if (!o.clone || !o.text) return o;
+      const rules = applyCouponRules(o.text, o.store);
+      const coupons = rules.coupons;
+      return { ...o, text: rules.text, coupon: coupons[0] || null, coupons: coupons.length > 1 ? coupons : null };
+    });
     res.json(r.error ? r : { ok: true, offer: r.offer });
   });
   app.delete('/api/blocked/:id', (req, res) => {
@@ -310,6 +348,15 @@ export function startServer() {
       maxPerDay: int(b.maxPerDay, 1, 1000),
     };
     if ('instant' in b) next.instant = !!b.instant;
+    if ('intervalMaxSeconds' in b) {
+      const sec = b.intervalMaxSeconds === '' ? 0 : int(b.intervalMaxSeconds, 0, 14400);
+      next.intervalMaxMinutes = sec === null ? null : sec / 60;
+    }
+    if ('batchSize' in b) next.batchSize = int(b.batchSize || 1, 1, 10);
+    if (b.storeShare && typeof b.storeShare === 'object') {
+      next.storeShare = Object.fromEntries(COUPON_STORES.map((s) => [s, int(b.storeShare[s] || 0, 0, 100)]).filter(([, v]) => v !== 0));
+      if (Object.values(next.storeShare).includes(null)) next.storeShare = null;
+    }
     if ('instantIntervalSeconds' in b) next.instantIntervalSeconds = int(b.instantIntervalSeconds, 20, 3600);
     const bad = Object.entries(next).filter(([, v]) => v === null).map(([k]) => k);
     if (bad.length) return res.status(400).json({ error: `Valor inválido: ${bad.join(', ')}. Intervalo 20 s a 4 h (no modo receber e já enviar, 20 s a 1 h), horas 0–24, limite 1–1000.` });
@@ -389,32 +436,88 @@ export function startServer() {
 
   // ---- Regras de cupom: seu cupom por loja, cupons de outros afiliados (trocar) e proibidos (apagar)
   const codeList = (v) => [...new Set((Array.isArray(v) ? v : String(v || '').split(/[\n,]/)).map(cleanCode).filter((c) => c.length >= 3))].slice(0, 300);
-  app.get('/api/coupon-rules', (_req, res) => res.json({ ...couponRules(), stores: COUPON_STORES }));
+  app.get('/api/coupon-rules', (_req, res) => {
+    const r = couponRules();
+    res.json({ ...r, stores: COUPON_STORES, storeRules: r.stores });
+  });
   app.post('/api/coupon-rules', (req, res) => {
     const b = req.body || {};
+    const current = couponRules();
     const mine = {};
-    for (const s of COUPON_STORES) mine[s] = cleanCode(b.mine?.[s]);
+    const stores = {};
+    for (const s of COUPON_STORES) {
+      mine[s] = cleanCode(b.mine?.[s]);
+      const st = b.storeRules?.[s];
+      stores[s] = !st
+        ? current.stores[s]
+        : {
+            unknown: UNKNOWN_ACTIONS.includes(st.unknown) ? st.unknown : 'keep',
+            exclusiveWords: [...new Set((Array.isArray(st.exclusiveWords) ? st.exclusiveWords : []).map((w) => String(w).trim().slice(0, 40)).filter((w) => w.length >= 3))].slice(0, 50),
+          };
+    }
     const replace = codeList(b.replace);
     const remove = codeList(b.remove).filter((c) => !replace.includes(c));
+    const keep = codeList(b.keep ?? current.keep).filter((c) => !replace.includes(c) && !remove.includes(c));
     const own = Object.values(mine).filter(Boolean);
     if (own.some((c) => replace.includes(c) || remove.includes(c))) return res.status(400).json({ error: 'Seu próprio cupom não pode estar na lista de troca nem na de proibidos' });
-    config.couponRules = { mine, replace, remove };
+    config.couponRules = { mine, keep, replace, remove, stores };
     saveConfig();
     res.json({ ok: true, rules: config.couponRules });
   });
-  // Botões da lista "Cupons encontrados": marca um código como de outro afiliado, proibido ou público.
+  // Botões da lista "Cupons encontrados": marca um código como de outro afiliado, exclusivo, público ou sem regra.
   app.post('/api/coupons/:code/kind', (req, res) => {
     const code = cleanCode(req.params.code);
     const kind = req.body?.kind;
-    if (!code || !['replace', 'remove', 'keep'].includes(kind)) return res.status(400).json({ error: 'Pedido inválido' });
+    if (!code || !['replace', 'remove', 'keep', 'reset'].includes(kind)) return res.status(400).json({ error: 'Pedido inválido' });
     const r = couponRules();
-    r.replace = r.replace.filter((c) => c !== code);
-    r.remove = r.remove.filter((c) => c !== code);
-    if (kind === 'replace') r.replace.push(code);
-    if (kind === 'remove') r.remove.push(code);
+    for (const list of ['keep', 'replace', 'remove']) r[list] = r[list].filter((c) => c !== code);
+    if (kind !== 'reset') r[kind].push(code);
     config.couponRules = r;
     saveConfig();
     res.json({ ok: true, kind: couponKind(code) });
+  });
+
+  // ---- Modelo do post, por loja
+  const templateView = () => ({
+    stores: TEMPLATE_STORES,
+    default: DEFAULT_TEMPLATE,
+    templates: Object.fromEntries(TEMPLATE_STORES.map((s) => [s, templateFor(s)])),
+    blocks: Object.fromEntries(TEMPLATE_BLOCKS.map((k) => [k, config.message.blocks?.[k] !== false])),
+  });
+  app.get('/api/template', (_req, res) => res.json(templateView()));
+  const validTemplate = (t) => typeof t === 'string' && t.includes('{link}') && t.length <= 2000;
+  const blockFlags = (b) => Object.fromEntries(TEMPLATE_BLOCKS.map((k) => [k, b?.[k] !== false]));
+  app.post('/api/template', (req, res) => {
+    const templates = {};
+    for (const s of TEMPLATE_STORES) {
+      const t = String(req.body?.templates?.[s] ?? '').replace(/\r/g, '').trim();
+      if (t && !validTemplate(t)) return res.status(400).json({ error: `O modelo de ${s} precisa ter {link} e no máximo 2000 caracteres` });
+      templates[s] = t === DEFAULT_TEMPLATE.trim() ? '' : t; // igual ao padrão: segue o padrão
+    }
+    config.message.templates = templates;
+    config.message.blocks = blockFlags(req.body?.blocks);
+    saveConfig();
+    res.json({ ok: true, ...templateView() });
+  });
+  app.post('/api/template/preview', (req, res) => {
+    const store = TEMPLATE_STORES.includes(req.body?.store) ? req.body.store : TEMPLATE_STORES[0];
+    const template = String(req.body?.template || '').replace(/\r/g, '') || DEFAULT_TEMPLATE;
+    const sample = {
+      store, title: 'Tênis esportivo unissex para caminhada', price: 126.75, oldPrice: 229.99, coupon: 'SEU10',
+      installments: { count: 3, value: 42.25, noInterest: true }, link: 'https://exemplo.com/seu-link',
+    };
+    res.json({ text: renderTemplate(template, templateVars(sample), blockFlags(req.body?.blocks)) });
+  });
+
+  // "Testar mensagem": valida como se tivesse chegado num grupo, sem gravar nem postar
+  app.post('/api/simulate', async (req, res) => {
+    const text = String(req.body?.text || '').slice(0, 5000);
+    try {
+      const r = await processText({ text });
+      res.json({ action: r.action, reason: r.reason || null, checks: r.checks, post: r.offer ? formatOffer(r.offer) : null });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
   });
 
   // ---- Lojas: Shopee (API de afiliados) e Amazon (tag de associado).

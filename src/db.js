@@ -51,7 +51,8 @@ export function enqueue(offer) {
  * 4. Shopee por pontuação.
  */
 export function orderedQueue(mode = 'recent') {
-  const ready = db.queue.filter((q) => !q.waitingLink);
+  // agendadas só entram na ordem quando chega a hora
+  const ready = db.queue.filter((q) => !q.waitingLink && !(q.scheduledAt > Date.now()));
   const pinned = ready.filter((q) => q.pinnedAt).sort((a, b) => b.pinnedAt - a.pinnedAt);
   const rest = ready.filter((q) => !q.pinnedAt);
   const manual = rest.filter((q) => q.manual).sort((a, b) => a.createdAt - b.createdAt);
@@ -76,6 +77,8 @@ export function nextOffer(mode) {
 
 export const getOffer = (id) => db.queue.find((q) => q.id === id);
 
+export const scheduledOffers = () => db.queue.filter((q) => q.scheduledAt).sort((a, b) => a.scheduledAt - b.scheduledAt);
+
 /** Manda a oferta para o topo da fila (ou tira do topo). */
 export function pinOffer(id, pinned = true) {
   return updateOffer(id, { pinnedAt: pinned ? Date.now() : null });
@@ -99,7 +102,7 @@ export const getBlocked = () => db.blocked;
  * "Postar mesmo assim": move a barrada para a fila (ignora o "já postado").
  * A validade continua contando de quando a oferta chegou. Retorna { offer } ou { error }.
  */
-export function releaseBlocked(id) {
+export function releaseBlocked(id, transform = (o) => o) {
   const b = db.blocked.find((x) => x.id === id);
   if (!b) return { error: 'Essa oferta não existe mais' };
   const { blockedReason, ...offer } = b;
@@ -110,7 +113,7 @@ export function releaseBlocked(id) {
     save();
     return { error: 'Essa oferta já está na fila' };
   }
-  const q = { ...offer, id: crypto.randomUUID(), createdAt: Date.now(), pinnedAt: Date.now() };
+  const q = { ...transform(offer), id: crypto.randomUUID(), createdAt: Date.now(), pinnedAt: Date.now() };
   db.queue.push(q);
   save();
   return { offer: q };
@@ -182,10 +185,11 @@ const hasCoupon = (q) => !!q.coupon || !!(q.couponPrice && q.price && q.couponPr
  * copiada de grupo: `clone.maxAgeHours`; Shopee: 24h. À mão e sem cupom não vence.
  */
 export function expiresAt(q) {
-  const base = q.receivedAt ?? q.createdAt ?? Date.now();
+  // agendada: a validade conta a partir da hora marcada
+  const base = q.scheduledAt ?? q.receivedAt ?? q.createdAt ?? Date.now();
   const limits = [];
   const couponHours = Number(config.clone.couponMaxAgeHours);
-  if (couponHours > 0 && hasCoupon(q)) limits.push((q.couponAt ?? base) + couponHours * 3600e3);
+  if (couponHours > 0 && hasCoupon(q)) limits.push((Math.max(q.couponAt ?? base, q.scheduledAt ?? 0)) + couponHours * 3600e3);
   if (!q.manual) limits.push(base + (q.clone ? Number(config.clone.maxAgeHours) || 6 : SHOPEE_HOURS) * 3600e3);
   return limits.length ? Math.min(...limits) : null;
 }

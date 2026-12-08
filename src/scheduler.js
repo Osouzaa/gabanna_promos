@@ -1,7 +1,7 @@
 // Loop automático: busca ofertas e posta respeitando horário, intervalo e limite diário.
 import fs from 'node:fs';
 import { config } from './config.js';
-import { nextOffer, getOffer, markPosted, postedToday, pruneQueue, pruneOld, updateOffer, retryWaitingLinks, isExpired, inFlight } from './db.js';
+import { nextOffer, getOffer, markPosted, postedToday, pruneQueue, pruneOld, updateOffer, retryWaitingLinks, isExpired, inFlight, orderedQueue, scheduledOffers, getHistory } from './db.js';
 import { filters } from './filters.js';
 import { generateMeliLink, geradorStatus, gerador } from './sources/mlgerador.js';
 import { ml, productPhoto } from './sources/mercadolivre.js';
@@ -14,7 +14,7 @@ let lastPost = 0;
 let lastSearch = 0;
 let busy = false;
 let sending = false; // um envio por vez (o automático e o "postar agora" do painel)
-let jitter = 1; // variação do intervalo normal, sorteada a cada post
+let draw = Math.random(); // sorteio do intervalo, refeito a cada post
 const startedAt = Date.now();
 let clearedOldWaiting = false;
 export const schedulerState = { lastPost: null, lastSearch: null, lastError: null, lastTick: null, lastReason: null };
@@ -86,7 +86,26 @@ export const queueMode = () => (config.posting.instant ? 'fifo' : filters().prio
 function intervalMs() {
   const p = config.posting;
   if (p.instant) return (Number(p.instantIntervalSeconds) || 40) * 1000;
-  return p.intervalMinutes * 60e3 * jitter; // ±20% para parecer menos robótico
+  // intervalo aleatório entre o mínimo e o máximo; sem máximo, varia ±20% (menos robótico)
+  const max = Number(p.intervalMaxMinutes) || 0;
+  const minutes = max > p.intervalMinutes ? p.intervalMinutes + (max - p.intervalMinutes) * draw : p.intervalMinutes * (0.8 + 0.4 * draw);
+  return minutes * 60e3;
+}
+
+/**
+ * Próxima da fila respeitando a divisão por loja (posting.storeShare, em %): as do topo e as
+ * adicionadas à mão passam na frente; das outras, sai a da loja que está mais abaixo da meta hoje.
+ */
+export function pickNext() {
+  const share = Object.entries(config.posting.storeShare || {}).filter(([, v]) => Number(v) > 0);
+  const first = nextOffer(queueMode());
+  if (!share.length || !first || first.pinnedAt || first.manual) return first;
+  const start = new Date().setHours(0, 0, 0, 0);
+  const today = getHistory().filter((h) => h.postedAt >= start && h.result === 'ok');
+  const total = share.reduce((n, [, v]) => n + Number(v), 0);
+  const deficit = Object.fromEntries(share.map(([store, v]) => [store, Number(v) / total - today.filter((h) => h.store === store).length / (today.length || 1)]));
+  // loja fora da divisão só sai quando não há nenhuma das outras (a ordenação mantém a ordem da fila)
+  return orderedQueue(queueMode()).sort((a, b) => (deficit[b.store] ?? -2) - (deficit[a.store] ?? -2))[0];
 }
 
 /** Posta a próxima da fila, ou a oferta `id` ("postar esta agora"). */
@@ -114,7 +133,7 @@ async function sendNext({ force = false, id = null }) {
   const chosenExpired = !!chosen && isExpired(chosen);
   pruneQueue(); // nunca anuncia oferta vencida
   if (chosenExpired) return { ok: false, reason: 'Essa oferta venceu e saiu da fila' };
-  const next = id ? getOffer(id) : nextOffer(queueMode());
+  const next = id ? getOffer(id) : pickNext();
   if (!next) return { ok: false, reason: id ? 'Essa oferta não está mais na fila' : 'Fila vazia' };
   inFlight.add(next.id);
   // meli.la oficial (ou link padrão se o gerador falhar) e foto do produto
@@ -143,7 +162,7 @@ async function sendNext({ force = false, id = null }) {
   }
   deleteCard(card);
   lastPost = Date.now();
-  jitter = rand(0.8, 1.2);
+  draw = Math.random();
   // caiu no meio do envio e nada saiu: a oferta continua na fila (até vencer)
   if (!sent && wa.status !== 'conectado') return { ok: false, reason: 'WhatsApp desconectado' };
   markPosted(offer, sent > 0 ? 'ok' : 'erro');
@@ -171,12 +190,24 @@ async function tick() {
       schedulerState.lastSearch = lastSearch;
       collectShopee().catch((err) => console.error('[shopee]', err.message));
     }
+    const due = scheduledOffers().find((o) => o.scheduledAt <= Date.now());
     if (config.posting.paused) {
       schedulerState.lastReason = 'postagem automática pausada (painel ou controle pelo WhatsApp)';
+    } else if (due && !sending && Date.now() - lastPost >= 20e3) {
+      // hora marcada por você: sai mesmo fora do horário e do intervalo
+      const r = await postNext({ force: true, id: due.id });
+      schedulerState.lastReason = r.ok ? null : r.reason;
     } else if (!inWindow()) {
       schedulerState.lastReason = `fora do horário (${config.posting.startHour}h–${config.posting.endHour}h)`;
     } else if (!sending && Date.now() - lastPost >= intervalMs()) {
+      // várias por vez (batchSize): saem em sequência e depois vale o intervalo
       const r = await postNext();
+      const batch = config.posting.instant ? 1 : Number(config.posting.batchSize) || 1;
+      for (let i = 1; r.ok && i < batch && !config.posting.paused; i++) {
+        const [min, max] = config.posting.delayBetweenGroupsSeconds;
+        await sleep(rand(min, max) * 1000);
+        if (!(await postNext()).ok) break;
+      }
       const reason = r.ok ? null : r.reason;
       // só registra quando o motivo muda (o loop roda a cada segundo)
       if (reason && reason !== schedulerState.lastReason && reason !== 'Fila vazia') console.log(`[post] não postou: ${reason}`);

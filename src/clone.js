@@ -6,7 +6,7 @@ import { config } from './config.js';
 import { DATA_DIR } from './paths.js';
 import { enqueue, wasSeenRecently, recordCoupon, addBlocked, isExpired } from './db.js';
 import { checkFilters } from './filters.js';
-import { applyCouponRules } from './coupons.js';
+import { applyCouponRules, extractCoupons } from './coupons.js';
 import { pricesFromText } from './card.js';
 import { isMlUrl, toMyMlLink } from './sources/mercadolivre.js';
 import { detectStore, convertOtherStore } from './sources/manual.js';
@@ -39,61 +39,10 @@ const URL_RE = /https?:\/\/[^\s<>"']+/gi;
 // tira pontuação/markdown do WhatsApp que gruda no fim do link: *link* _link_ (link).
 const cleanUrl = (u) => u.replace(/[*_~.,;:!?)\]]+$/, '');
 
-// Palavras em maiúsculas que aparecem perto de "cupom" mas não são código.
-const NOT_CODE = new Set(['CUPOM', 'CUPONS', 'FRETE', 'GRATIS', 'GRÁTIS', 'DESCONTO', 'LINK', 'AQUI', 'ABAIXO', 'APLICAR', 'ATIVAR', 'RESGATE', 'RESGATAR', 'NOVO', 'NOVOS', 'MELI', 'LOJA', 'SITE', 'VALOR', 'HOJE']);
+export { extractCoupons };
 
-/**
- * Acha códigos de cupom no texto: "Use o Cupom: TODOSITE2111", "CUPOM *ABC10*",
- * "🎟️ cupom de R$20: XYZ20". Só considera códigos em maiúsculas com 4+ caracteres e
- * pelo menos uma letra, na mesma linha da palavra "cupom".
- */
-export function extractCoupons(text) {
-  const codes = new Set();
-  for (const line of text.split('\n')) {
-    const at = line.search(/cupo[mn]/i);
-    if (at < 0) continue;
-    const rest = line.slice(at).replace(URL_RE, ' ').replace(/[*_~`]/g, ' ');
-    for (const [tok] of rest.matchAll(/(?<![\w$])[A-Z0-9][A-Z0-9-]{3,24}(?![\w])/g)) {
-      if (/[A-Z]/.test(tok) && !NOT_CODE.has(tok)) {
-        codes.add(tok);
-        break; // um código por linha
-      }
-    }
-  }
-  return [...codes];
-}
-
-const STORE_LINE = { 'Mercado Livre': 'Loja no Mercado Livre:', Amazon: 'Loja na Amazon:', Shopee: 'Loja na Shopee:', Shein: 'Loja na Shein:' };
 // tira negrito/itálico do WhatsApp e emojis do começo da linha (🔥, ✅, 🛒...)
 const strip = (s) => s.replace(/[*_~]/g, '').replace(/^[\p{Extended_Pictographic}️‍\s]+/u, '').trim();
-const endsWithEmoji = (s) => /\p{Extended_Pictographic}️?$/u.test(s);
-
-/**
- * Remonta a oferta no padrão:
- *   Título
- *
- *   De R$ 599 Por R$ 251 💵
- *   Use o Cupom: SOHOJE 📌
- *
- *   Loja no Mercado Livre:
- *   link
- * Retorna null se não achar título e preço (aí o robô mantém o texto original).
- */
-export function buildPost(text, { link, store, coupons }) {
-  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
-  const isInfo = (l) => /https?:\/\//.test(l) || /cupo[mn]/i.test(l) || /^(loja|link|compre)\b/i.test(strip(l));
-  const title = lines.map(strip).find((l) => l && !isInfo(l) && !/R\$\s*\d/.test(l));
-  const prices = lines.filter((l) => /R\$\s*\d/.test(l) && !isInfo(l)).map(strip);
-  if (!title || !prices.length) return null;
-
-  let price = prices.join(' ');
-  if (/^R\$/.test(price)) price = `Por ${price}`;
-  if (!endsWithEmoji(price)) price += ' 💵';
-  const out = [title, '', price];
-  for (const code of coupons) out.push(`Use o Cupom: ${code} 📌`);
-  out.push('', STORE_LINE[store] || 'Link:', link);
-  return out.join('\n');
-}
 
 function getText(content) {
   return content?.conversation || content?.extendedTextMessage?.text || content?.imageMessage?.caption || content?.videoMessage?.caption || '';
@@ -197,21 +146,35 @@ function rememberSender(msg) {
   if (recentSenders.size > 50) recentSenders.delete([...recentSenders.values()].sort((a, b) => a.at - b.at)[0].id);
 }
 
-export async function handleMessage(sock, msg, type = 'notify') {
-  const jid = msg.key.remoteJid;
-  if (type !== 'notify' || !config.clone.sourceGroups.includes(jid) || msg.key.fromMe) return;
-  const content = normalizeMessageContent(msg.message);
-  const text = getText(content);
+/**
+ * Mensagem com um produto só: título e preços para montar o post no seu modelo.
+ * Retorna null quando não dá para ler com segurança (aí o texto original é mantido).
+ */
+export function parseSingleOffer(text) {
+  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+  const isInfo = (l) => /https?:\/\//.test(l) || /cupo[mn]/i.test(l) || /^(loja|link|compre)\b/i.test(strip(l));
+  const title = lines.map(strip).find((l) => l && !isInfo(l) && !/R\$\s*\d/.test(l));
+  const priceLines = lines.filter((l) => /R\$\s*\d/.test(l) && !isInfo(l));
+  const { price, oldPrice, installments } = pricesFromText(text);
+  if (!title || !price) return null;
+  // mais de dois valores (fora as parcelas): kit, variações etc. Não dá para saber qual é qual
+  const values = priceLines.join(' ').replace(/\d{1,2}\s*x\s*(?:de\s*)?R\$\s*[\d.,]+/gi, ' ').match(/R\$\s*\d[\d.]*(?:,\d{1,2})?/g) || [];
+  if (new Set(values.map((v) => v.replace(/\s/g, ''))).size > 2) return null;
+  return { title, price, oldPrice, installments, pix: priceLines.some((l) => /\bpix\b/i.test(l)) };
+}
+
+/**
+ * Valida a mensagem de um grupo e monta a oferta, sem gravar nada (usado também em "Testar mensagem").
+ * Retorna { action: 'queue' | 'blocked' | 'ignored', reason, offer, checks, seenCoupons, url }.
+ */
+export async function processText({ text, jid = '', receivedAt = Date.now() }) {
   const urls = [...new Set((text.match(URL_RE) || []).map(cleanUrl))];
-  if (!urls.length) return;
-  rememberSender(msg);
-  if (!isAllowedSender(msg)) return; // não é uma das pessoas escolhidas
-  cloneStats.read++;
-  // a validade conta de quando a mensagem foi enviada (depois de uma queda elas chegam atrasadas)
-  const sentAt = Number(msg.messageTimestamp) * 1000;
-  const receivedAt = sentAt > 0 ? Math.min(sentAt, Date.now()) : Date.now();
+  const checks = [];
+  const check = (ok, note) => checks.push({ ok, note });
+  const ignored = (reason, url = urls[0]) => ({ action: 'ignored', reason, url, offer: null, checks: [...checks, { ok: false, note: reason }], seenCoupons: [] });
+  if (!urls.length) return ignored('A mensagem não tem link');
   if (isExpired({ clone: true, receivedAt, coupon: extractCoupons(text)[0] })) {
-    return ignore('Vencida: a mensagem é antiga, o preço ou o cupom pode não valer mais', { text, url: urls[0], group: jid });
+    return ignored('Vencida: a mensagem é antiga, o preço ou o cupom pode não valer mais');
   }
 
   let newText = text;
@@ -227,13 +190,11 @@ export async function handleMessage(sock, msg, type = 'notify') {
       converted++;
     }
   }
-  if (!first) {
-    // nenhum link virou seu → não posta
-    return ignore(whyNotConverted(urls[0]), { text, url: urls[0], group: jid });
-  }
-  if (wasSeenRecently(first.key)) {
-    return ignore('Repetida: esse produto já foi postado ou copiado nos últimos 7 dias', { text, url: first.sourceUrl, group: jid });
-  }
+  if (!first) return ignored(whyNotConverted(urls[0])); // nenhum link virou seu → não posta
+  check(true, `Link convertido para o seu (${first.store})`);
+  if (wasSeenRecently(first.key)) return ignored('Repetida: esse produto já foi postado ou copiado nos últimos 7 dias', first.sourceUrl);
+  check(true, 'Não foi postado nos últimos 7 dias');
+  if (first.mismatch) check(false, first.mismatch);
 
   // Remove linhas com convite de grupo, redes sociais e links que não viraram seus
   // (qualquer link original que sobrou no texto não foi convertido).
@@ -246,8 +207,80 @@ export async function handleMessage(sock, msg, type = 'notify') {
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 
+  // Cupons: público fica; de outro afiliado vira o seu; de programa exclusivo sai.
+  const seenCoupons = extractCoupons(newText); // como vieram no grupo
+  const rules = applyCouponRules(newText, first.store);
+  newText = rules.text;
+  for (const c of rules.changes) check(c.action !== 'review', couponNote(c));
+
+  // Uma oferta por mensagem vai no seu modelo; vários produtos ficam como vieram.
+  const parsed = converted === 1 ? parseSingleOffer(newText) : null;
+  const firstLine = newText.split('\n').find((l) => l.trim() && !/https?:\/\//.test(l))?.replace(/[*_~]/g, '').trim();
+  const title = (parsed?.title || firstLine || 'Oferta').slice(0, 120);
+  const { price, oldPrice, installments } = parsed || pricesFromText(newText);
+  const changed = rules.changes.filter((c) => c.action === 'replace' || c.action === 'remove');
+  const offer = {
+    key: first.key,
+    store: first.store,
+    title,
+    productName: first.productTitle || null,
+    text: newText,
+    templated: !!parsed,
+    imagePath: null,
+    imageUrl: first.image || null, // foto da vitrine do ML (a da mensagem tem preferência)
+    link: first.link,
+    sourceUrl: first.sourceUrl, // link original do grupo (para conferir casos estranhos)
+    sourceGroup: jid, // de qual grupo veio (relatório)
+    receivedAt,
+    coupon: rules.coupons[0] || null,
+    coupons: rules.coupons.length > 1 ? rules.coupons : null,
+    couponChanges: changed.length ? changed : undefined,
+    price,
+    oldPrice,
+    installments,
+    pix: parsed?.pix || undefined,
+    discountPct: price && oldPrice ? Math.round((1 - price / oldPrice) * 100) : null,
+    checks,
+    clone: true,
+    manual: false,
+    score: 0,
+  };
+
+  // produto que não confere, cupom em dúvida ou barrado pelos filtros: vai para "Barradas"
+  let reason = first.mismatch;
+  if (!reason && rules.priceLost) reason = 'O preço dependia de um cupom que foi removido';
+  if (!reason && rules.review.length) reason = `Cupom ${rules.review.join(', ')} sem regra: classifique em "Cupons encontrados"`;
+  if (!reason) {
+    reason = checkFilters(offer);
+    check(!reason, reason || 'Passou nos filtros');
+  }
+  return { action: reason ? 'blocked' : 'queue', reason, url: first.sourceUrl, offer, checks, seenCoupons };
+}
+
+function couponNote({ code, kind, action, to }) {
+  if (action === 'replace') return `Cupom ${code}: de outro afiliado, trocado por ${to}`;
+  if (action === 'review') return `Cupom ${code}: sem regra, precisa da sua revisão`;
+  const why = { mine: 'é o seu', public: 'público', unknown: 'sem regra', exclusive: 'programa exclusivo', nominal: 'de outro afiliado e você não tem cupom nessa loja' }[kind];
+  return `Cupom ${code}: ${action === 'remove' ? 'removido' : 'mantido'} (${why})`;
+}
+
+export async function handleMessage(sock, msg, type = 'notify') {
+  const jid = msg.key.remoteJid;
+  if (type !== 'notify' || !config.clone.sourceGroups.includes(jid) || msg.key.fromMe) return;
+  const content = normalizeMessageContent(msg.message);
+  const text = getText(content);
+  if (!text.match(URL_RE)) return;
+  rememberSender(msg);
+  if (!isAllowedSender(msg)) return; // não é uma das pessoas escolhidas
+  cloneStats.read++;
+  // a validade conta de quando a mensagem foi enviada (depois de uma queda elas chegam atrasadas)
+  const sentAt = Number(msg.messageTimestamp) * 1000;
+  const receivedAt = sentAt > 0 ? Math.min(sentAt, Date.now()) : Date.now();
+
+  const { action, reason, offer, url, seenCoupons } = await processText({ text, jid, receivedAt });
+  if (action === 'ignored') return ignore(reason, { text, url, group: jid });
+
   // Foto: imagem enviada, ou a miniatura da prévia do link (meli.la etc.).
-  let imagePath = null;
   const ext = content?.extendedTextMessage;
   if (content?.imageMessage || ext?.thumbnailDirectPath || ext?.jpegThumbnail?.length) {
     let buf = null;
@@ -258,60 +291,27 @@ export async function handleMessage(sock, msg, type = 'notify') {
       else console.error('[clone] não baixou a imagem:', err.message);
     }
     if (buf?.length) {
-      imagePath = path.join(MEDIA_DIR, `${msg.key.id}.jpg`);
-      fs.writeFileSync(imagePath, buf);
+      offer.imagePath = path.join(MEDIA_DIR, `${msg.key.id}.jpg`);
+      offer.imageUrl = null;
+      fs.writeFileSync(offer.imagePath, buf);
     }
   }
 
-  // Cupons: os de outros afiliados viram o seu; os proibidos saem da mensagem.
-  const seenCoupons = extractCoupons(newText);
-  const rules = applyCouponRules(newText, first.store);
-  newText = rules.text;
-  for (const c of rules.changes) console.log(`[clone] cupom ${c.code} ${c.action === 'replace' ? `trocado por ${c.to}` : 'apagado da mensagem'}`);
-  const coupons = extractCoupons(newText);
-  // Uma oferta por mensagem vira o formato padrão; mensagens com vários produtos ficam como vieram.
-  if (converted === 1) newText = buildPost(newText, { link: first.link, store: first.store, coupons }) || newText;
-  const title = newText.split('\n').find((l) => l.trim() && !/https?:\/\//.test(l))?.replace(/[*_~]/g, '').trim() || 'Oferta';
   // anota os cupons como vieram no grupo (para você marcar no painel de quem é cada um)
-  for (const code of seenCoupons) recordCoupon({ code, store: first.store, title: title.slice(0, 120), link: first.link });
+  for (const code of seenCoupons) recordCoupon({ code, store: offer.store, title: offer.title, link: offer.link });
 
-  const { price, oldPrice } = pricesFromText(newText);
-  const offer = {
-    key: first.key,
-    store: first.store,
-    title: title.slice(0, 120),
-    productName: first.productTitle || null,
-    text: newText,
-    imagePath,
-    imageUrl: imagePath ? null : first.image || null, // foto da vitrine do ML, se a mensagem veio sem
-    link: first.link,
-    sourceUrl: first.sourceUrl, // link original do grupo (para conferir casos estranhos)
-    sourceGroup: jid, // de qual grupo veio (relatório)
-    receivedAt,
-    coupon: coupons[0] || null,
-    couponChanges: rules.changes.length ? rules.changes : undefined,
-    price,
-    discountPct: price && oldPrice ? Math.round((1 - price / oldPrice) * 100) : null,
-    clone: true,
-    manual: false,
-    score: 0,
-  };
-
-  // produto que não confere ou barrado pelos filtros: vai para "Barradas" (dá para postar mesmo assim)
-  const reason = first.mismatch || checkFilters(offer);
-  if (reason) {
+  if (action === 'blocked') {
     addBlocked(offer, reason);
     cloneStats.skipped++;
-    if (!first.mismatch) console.log(`[clone] barrada: ${title.slice(0, 50)} (${reason})`);
+    console.log(`[clone] barrada: ${offer.title.slice(0, 50)} (${reason})`);
     return;
   }
 
-  const ok = enqueue(offer);
-  if (ok) {
+  if (enqueue(offer)) {
     cloneStats.queued++;
-    cloneStats.last = { title, at: Date.now() };
-    console.log(`[clone] na fila: ${title.slice(0, 60)}`);
+    cloneStats.last = { title: offer.title, at: Date.now() };
+    console.log(`[clone] na fila: ${offer.title.slice(0, 60)}`);
   } else {
-    ignore('Repetida: esse produto já está na fila', { text: newText, url: first.sourceUrl, group: jid });
+    ignore('Repetida: esse produto já está na fila', { text: offer.text, url, group: jid });
   }
 }

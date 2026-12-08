@@ -154,7 +154,7 @@ export async function linkInfo(url) {
  * Adiciona um link na fila. Campos preenchidos no painel valem mais do que o lido da página.
  * input = { link, title?, price?, oldPrice?, coupon?, imageUrl?, imageData? }
  */
-export async function addManual(input) {
+export async function addManual(input, { dryRun = false } = {}) {
   let link = input.link.trim();
   let store = detectStore(link);
   let info = {};
@@ -185,7 +185,7 @@ export async function addManual(input) {
   // Foto: arquivo enviado pelo painel > endereço colado > a que o robô achou na página.
   let imagePath = null;
   const m = String(input.imageData || '').match(/^data:image\/(png|jpe?g|webp);base64,(.+)$/);
-  if (m) {
+  if (m && !dryRun) {
     imagePath = path.join(MEDIA_DIR, `manual-${crypto.randomUUID()}.${m[1] === 'jpeg' ? 'jpg' : m[1]}`);
     fs.writeFileSync(imagePath, Buffer.from(m[2], 'base64'));
   }
@@ -211,7 +211,9 @@ export async function addManual(input) {
     linkType: ml?.linkType,
     score: 0,
     manual: true,
+    scheduledAt: input.scheduledAt || undefined,
   };
+  if (dryRun) return { ok: true, offer };
   const ok = enqueue(offer);
   if (!ok && imagePath) fs.rm(imagePath, { force: true }, () => {}); // repetida: não guarda a foto
   return { ok, offer };
