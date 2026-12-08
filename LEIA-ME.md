@@ -55,7 +55,7 @@ O que o robô faz com cada mensagem do grupo copiado:
 - fora desse modo, usa o intervalo normal e a prioridade escolhida nos filtros;
 - respeita o horário e o limite diário;
 - ofertas vencidas são apagadas sem serem anunciadas: com cupom depois de 3 horas, sem cupom depois de 6 horas (ajuste em **Configurações → Validade das ofertas**);
-- não repete o mesmo produto por 7 dias;
+- repete produto copiado sempre que ele chegar de novo (só não duplica o que já está na fila); para esperar um tempo, use clone.repeatHours no config.json;
 - anota os **cupons** que aparecem na mensagem (ex.: "Use o Cupom: TODOSITE2111") no cartão **Cupons vistos** do painel.
 
 ## Configuração (`config.json`)

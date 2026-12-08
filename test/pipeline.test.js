@@ -108,3 +108,13 @@ test('editar o cupom troca o código no texto pronto', () => {
   assert.equal(setCouponInText('A\ncupom ABC10\nhttp://l', 'ABC10', 'XYZ20', 'http://l'), 'A\ncupom XYZ20\nhttp://l');
   assert.match(setCouponInText('A\nhttp://l', null, 'XYZ20', 'http://l'), /Use o cupom: XYZ20\n\nhttp:\/\/l/);
 });
+
+test('produto já postado pode voltar; com repeatHours, espera', async () => {
+  const { markPosted } = await import('../src/db.js');
+  const { offer } = await processText({ text: msg() });
+  markPosted({ ...offer, id: 'x' }, 'ok');
+  assert.equal((await processText({ text: msg() })).action, 'queue');
+  config.clone.repeatHours = 24;
+  assert.equal((await processText({ text: msg() })).action, 'ignored');
+  config.clone.repeatHours = 0;
+});

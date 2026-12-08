@@ -328,7 +328,7 @@ export function startServer() {
     }
     try {
       const r = await addManual(req.body);
-      res.json(r.ok ? r : { ...r, error: 'Esse link já está na fila ou foi postado nos últimos 7 dias' });
+      res.json(r.ok ? r : { ...r, error: 'Esse link já está na fila ou foi postado há pouco' });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }

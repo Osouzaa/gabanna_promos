@@ -192,8 +192,7 @@ export async function processText({ text, jid = '', receivedAt = Date.now() }) {
   }
   if (!first) return ignored(whyNotConverted(urls[0])); // nenhum link virou seu → não posta
   check(true, `Link convertido para o seu (${first.store})`);
-  if (wasSeenRecently(first.key)) return ignored('Repetida: esse produto já foi postado ou copiado nos últimos 7 dias', first.sourceUrl);
-  check(true, 'Não foi postado nos últimos 7 dias');
+  if (wasSeenRecently(first.key)) return ignored(`Repetida: esse produto já foi postado nas últimas ${config.clone.repeatHours} h`, first.sourceUrl);
   if (first.mismatch) check(false, first.mismatch);
 
   // Remove linhas com convite de grupo, redes sociais e links que não viraram seus

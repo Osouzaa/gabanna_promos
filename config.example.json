@@ -55,6 +55,7 @@
     "sourceSenders": [],
     "maxAgeHours": 6,
     "couponMaxAgeHours": 3,
+    "repeatHours": 0,
     "removeLinesWith": [
       "chat.whatsapp.com",
       "t.me/",

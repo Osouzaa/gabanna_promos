@@ -21,12 +21,15 @@ export function save() {
   fs.renameSync(tmp, FILE);
 }
 
-const SEEN_DAYS = 7; // não repete o mesmo produto por 7 dias
+const SEEN_DAYS = 7; // a busca automática da Shopee não repete o mesmo produto por 7 dias
 
-/** Chave única do produto, ex.: "shopee:123456" ou "link:https://..." */
-export function wasSeenRecently(key) {
+/**
+ * Já foi postado há pouco? Chave única do produto, ex.: "shopee:123456" ou "link:https://...".
+ * Copiadas de grupo e adicionadas por você seguem `clone.repeatHours` (0 = pode repetir sempre).
+ */
+export function wasSeenRecently(key, hours = Number(config.clone.repeatHours) || 0) {
   const t = db.seen[key];
-  return t && Date.now() - t < SEEN_DAYS * 86400e3;
+  return !!t && Date.now() - t < hours * 3600e3;
 }
 
 /**
@@ -34,7 +37,9 @@ export function wasSeenRecently(key) {
  * imageUrl, link, coupon, score, manual }
  */
 export function enqueue(offer) {
-  if (wasSeenRecently(offer.key) || db.queue.some((q) => q.key === offer.key)) return false;
+  const search = !offer.clone && !offer.manual; // achada pela busca da Shopee
+  const seen = wasSeenRecently(offer.key, search ? SEEN_DAYS * 24 : undefined);
+  if (seen || db.queue.some((q) => q.key === offer.key)) return false;
   db.queue.push({ id: crypto.randomUUID(), createdAt: Date.now(), ...offer });
   save();
   return true;

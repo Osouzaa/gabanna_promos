@@ -142,7 +142,7 @@ async function addLinks(jid, text, cmd, urls) {
           continue;
         }
         if (!res.ok) {
-          lines.push(`⚠️ Já está na fila ou foi postado nos últimos 7 dias:\n${res.offer.title.slice(0, 80)}`);
+          lines.push(`⚠️ Já está na fila ou foi postado há pouco:\n${res.offer.title.slice(0, 80)}`);
           continue;
         }
         const o = res.offer;
