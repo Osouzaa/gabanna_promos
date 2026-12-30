@@ -1,11 +1,12 @@
 // Casca da plataforma: menu, rotas (#/pagina), eventos ao vivo e contadores.
-import { api, post, html, icon, $, toast, THEMES, getTheme, applyTheme } from './core.js';
+import { api, post, prefetch, lastWrite, html, icon, $, toast, THEMES, getTheme, applyTheme } from './core.js';
 
 const PAGES = [
   { sep: 'Operação' },
   { id: '', label: 'Dashboard', icon: 'home', load: () => import('./pages/dashboard.js') },
   { id: 'aprovacao', label: 'Aprovação', icon: 'checks', count: 'pending', load: () => import('./pages/approvals.js') },
   { id: 'fila', label: 'Fila de envio', icon: 'queue', count: 'ready', load: () => import('./pages/queue.js') },
+  { id: 'sequencia', label: 'Sequência de lojas', icon: 'refresh', load: () => import('./pages/sequence.js') },
   { id: 'cupons', label: 'Cupons', icon: 'ticket', load: () => import('./pages/coupons.js') },
   { id: 'radar', label: 'Radar de ofertas', icon: 'radar', load: () => import('./pages/radar.js') },
   { id: 'produtos', label: 'Produtos', icon: 'box', load: () => import('./pages/products.js') },
@@ -64,12 +65,24 @@ function paintCounts() {
   document.title = `${o.kpis.pending ? `(${o.kpis.pending}) ` : ''}${o.platform.name} · Plataforma`;
 }
 
-export async function refreshOverview() {
-  try {
-    state.overview = await api('/api/overview');
-    paintCounts();
-  } catch {}
-  return state.overview;
+// várias partes da tela pedem o resumo ao mesmo tempo: a mesma resposta serve a todas, desde que
+// tenha sido pedida há pouco e depois da última alteração
+let overview = { at: 0, promise: null };
+export function refreshOverview({ force = false } = {}) {
+  if (!force && overview.promise && Date.now() - overview.at < 1500 && overview.at > lastWrite) return overview.promise;
+  const mine = { at: Date.now() };
+  mine.promise = api('/api/overview').then(
+    (o) => {
+      if (overview === mine) {
+        state.overview = o;
+        paintCounts();
+      }
+      return state.overview || o;
+    },
+    () => state.overview,
+  );
+  overview = mine;
+  return mine.promise;
 }
 
 function route() {
@@ -112,7 +125,7 @@ function connectStream() {
     const e = JSON.parse(msg.data);
     for (const fn of state.listeners) fn(e);
     clearTimeout(t);
-    t = setTimeout(refreshOverview, 400);
+    t = setTimeout(() => refreshOverview({ force: true }), 400);
   });
 }
 
@@ -141,10 +154,21 @@ $('#logout').onclick = async () => {
   location.href = '/login';
 };
 
-await refreshOverview();
+refreshOverview();
 navigate();
 connectStream();
-setInterval(refreshOverview, 30e3);
+setInterval(() => document.hidden || refreshOverview(), 30e3);
+addEventListener('visibilitychange', () => document.hidden || refreshOverview());
+
+// adianta a próxima página: dados ao passar o mouse (ou tocar) no menu e código quando sobrar tempo
+for (const ev of ['pointerover', 'touchstart', 'focusin'])
+  $('#nav').addEventListener(ev, (e) => {
+    const id = e.target.closest('a')?.getAttribute('href').slice(2);
+    if (id === undefined || id === route().page) return;
+    PAGES.find((p) => p.id === id)?.load().catch(() => {});
+    for (const u of window.GP_DATA?.[id] || []) prefetch(u);
+  }, { passive: true });
+(window.requestIdleCallback || ((fn) => setTimeout(fn, 1500)))(() => PAGES.forEach((p) => p.load?.().catch(() => {})));
 
 // volta do OAuth (#/conexoes?ok=instagram)
 const q = route().query;

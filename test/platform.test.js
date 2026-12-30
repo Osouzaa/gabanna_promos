@@ -81,6 +81,21 @@ test('aprovar e reprovar', async () => {
   assert.equal(r.total, 1);
 });
 
+test('busca de produtos: ignora acento e maiúscula, aceita palavras soltas, loja e cupom, e ordena', async () => {
+  const add = (id, title, x) => saveOffer({ id, title, store: 'Shopee', createdAt: Date.now(), ...x }, 'posted');
+  add('b1', 'Tênis de Corrida Azul', { price: 90, oldPrice: 100 });
+  add('b2', 'TENIS infantil', { price: 50, oldPrice: 200, coupon: 'PISANTE20' });
+  add('b3', 'Meia 100% algodão', { store: 'Magalu' });
+  const ids = async (o) => (await searchOffers(o)).items.map((i) => i.id);
+  assert.deepEqual((await ids({ q: 'tenis' })).sort(), ['b1', 'b2']);
+  assert.deepEqual(await ids({ q: 'corrida TÊNIS' }), ['b1']);
+  assert.deepEqual(await ids({ q: 'pisante' }), ['b2']);
+  assert.deepEqual(await ids({ q: 'meia magalu' }), ['b3']);
+  assert.deepEqual(await ids({ q: '0%' }), ['b3'], 'o % é texto, não curinga');
+  assert.deepEqual(await ids({ q: 'tenis', sort: 'preco' }), ['b2', 'b1']);
+  assert.deepEqual(await ids({ q: 'tenis', sort: 'desconto' }), ['b2', 'b1']);
+});
+
 test('histórico de alterações esconde segredos e encurta textos grandes', () => {
   const out = redact({ appSecret: 'abc', password: 'x', next: 'nova', token: 't', curl: 'curl ...', imageData: 'data:...', name: 'ok', nested: { clientSecret: 's', list: [{ secret: 'z' }] }, big: 'a'.repeat(1000) });
   assert.equal(out.appSecret, '••••');

@@ -1,4 +1,4 @@
-import { api, post, html, icon, $, $$, act, modal, num, dateTime, storeChip, priceBlock, statusBadge, STATUS, ORIGIN, openPreview, emptyState, waFormat, raw, brl } from '../core.js';
+import { api, post, toast, html, icon, $, $$, act, modal, num, dateTime, storeChip, priceBlock, statusBadge, STATUS, ORIGIN, openPreview, emptyState, waFormat, raw, brl } from '../core.js';
 import { eventRow } from './dashboard.js';
 
 const FIELD = { title: 'Título', text: 'Texto', price: 'Preço', oldPrice: 'Preço antigo', coupon: 'Cupom', imageUrl: 'Foto (endereço)', foto: 'Foto' };
@@ -59,43 +59,51 @@ function detail(o) {
   $('#ig', m.el).onclick = (e) => act(e.currentTarget, () => post(`/api/instagram/publish/${o.id}`), 'Publicado no Instagram');
 }
 
+const SORTS = [['', 'Mais recentes'], ['desconto', 'Maior desconto'], ['preco', 'Menor preço']];
+
 export async function render(view) {
-  const f = { q: '', status: '', store: '', page: 1 };
+  const f = { q: '', status: '', store: '', origin: '', sort: '', page: 1 };
   let data = null;
+  let seq = 0;
+
+  view.innerHTML = html`
+    <div class="topbar"><div><h1>Produtos</h1><div class="sub" id="total">Tudo o que passou pela plataforma.</div></div></div>
+    <div class="card" style="margin-bottom:16px;display:grid;gap:12px">
+      <div class="row">
+        <div style="position:relative;flex:1 1 260px">${icon('search', 'sicon')}<input id="q" type="search" aria-label="Buscar produtos" placeholder="Nome do produto, loja ou cupom" autocomplete="off" style="padding-left:36px"></div>
+        <select id="store" aria-label="Loja" style="width:auto"><option value="">Todas as lojas</option>${STORES.map((s) => html`<option>${s}</option>`)}</select>
+        <select id="origin" aria-label="Origem" style="width:auto"><option value="">Todas as origens</option>${Object.entries(ORIGIN).map(([k, l]) => html`<option value="${k}">${l}</option>`)}</select>
+        <select id="sort" aria-label="Ordem" style="width:auto">${SORTS.map(([k, l]) => html`<option value="${k}">${l}</option>`)}</select>
+      </div>
+      <div class="chips" id="tabs"></div>
+    </div>
+    <div class="muted small" id="found" role="status" style="margin:0 0 10px;min-height:20px"></div>
+    <div id="results"><div class="grid g4">${[1, 2, 3, 4].map(() => html`<div class="skeleton" style="height:240px"></div>`)}</div></div>`;
+  Object.assign($('.sicon', view).style, { position: 'absolute', left: '11px', top: '10px', width: '17px', height: '17px', color: 'var(--faint)' });
 
   const draw = () => {
     const facets = data.facets.status;
     const total = Object.values(facets).reduce((a, b) => a + b, 0);
-    view.innerHTML = html`
-      <div class="topbar">
-        <div><h1>Produtos</h1><div class="sub">Tudo o que passou pela plataforma, guardado no banco de dados: ${num(total)} ofertas.</div></div>
-      </div>
-      <div class="card" style="margin-bottom:16px;display:grid;gap:12px">
-        <div class="row" style="flex-wrap:nowrap"><div style="position:relative;flex:1">${icon('search', 'sicon')}<input id="q" placeholder="Buscar pelo nome do produto..." value="${f.q}" style="padding-left:36px"></div>
-          <select id="store" style="width:190px"><option value="">Todas as lojas</option>${STORES.map((s) => html`<option ${f.store === s ? 'selected' : ''}>${s}</option>`)}</select></div>
-        <div class="chips">${STATUS_TABS.map(([id, label]) => html`<button class="chip ${f.status === id ? 'on' : ''}" data-st="${id}">${label}<span class="n">${id ? facets[id] || 0 : total}</span></button>`)}</div>
-      </div>
-      ${data.items.length
-        ? html`<div class="pgrid">${data.items.map((o) => html`<div class="card prod" data-id="${o.id}" tabindex="0" role="button" aria-label="${o.title}">
-            <div class="img ${o.thumb ? '' : 'none'}" style="${o.thumb ? `background-image:url('${String(o.thumb).replace(/'/g, '%27')}')` : ''}">${o.thumb ? '' : icon('image')}${statusBadge(o.status)}</div>
-            <div class="b">${storeChip(o.store)}<h4>${o.title}</h4><div>${priceBlock(o)}</div><div class="faint small">${dateTime(o.postedAt || o.createdAt)}</div></div></div>`)}</div>
-          ${data.pages > 1 ? html`<div class="row" style="justify-content:center;margin-top:18px"><button class="btn sm" id="prev" ${f.page <= 1 ? 'disabled' : ''}>←</button><span class="mono small">${f.page} / ${data.pages}</span><button class="btn sm" id="next" ${f.page >= data.pages ? 'disabled' : ''}>→</button></div>` : ''}`
-        : emptyState('box', 'Nada encontrado', f.q || f.status || f.store ? 'Tente outro filtro.' : 'Os produtos aparecem aqui conforme as ofertas chegam.')}`;
-    const sicon = $('.sicon', view);
-    if (sicon) Object.assign(sicon.style, { position: 'absolute', left: '11px', top: '10px', width: '17px', height: '17px', color: 'var(--faint)' });
-    let t = null;
-    $('#q', view).oninput = (e) => {
-      clearTimeout(t);
-      t = setTimeout(() => {
-        f.q = e.target.value;
-        f.page = 1;
-        load(true);
-      }, 300);
-    };
-    $('#store', view).onchange = (e) => ((f.store = e.target.value), (f.page = 1), load());
-    for (const b of $$('[data-st]', view)) b.onclick = () => ((f.status = b.dataset.st), (f.page = 1), load());
-    $('#prev', view) && ($('#prev', view).onclick = () => ((f.page -= 1), load()));
-    $('#next', view) && ($('#next', view).onclick = () => ((f.page += 1), load()));
+    const filtered = f.q || f.status || f.store || f.origin;
+    $('#total', view).textContent = `Tudo o que passou pela plataforma, guardado no banco de dados: ${num(total)} ofertas.`;
+    $('#found', view).innerHTML = filtered ? html`${num(data.total)} ${data.total === 1 ? 'resultado' : 'resultados'}${f.q ? html` para “${f.q}”` : ''} · <a href="#/produtos" id="clear">limpar filtros</a>` : '';
+    $('#tabs', view).innerHTML = String(html`${STATUS_TABS.map(([id, label]) => html`<button class="chip ${f.status === id ? 'on' : ''}" data-st="${id}">${label}<span class="n">${id ? facets[id] || 0 : total}</span></button>`)}`);
+    $('#results', view).innerHTML = String(data.items.length
+      ? html`<div class="pgrid">${data.items.map((o) => html`<div class="card prod" data-id="${o.id}" tabindex="0" role="button" aria-label="${o.title}">
+            <div class="img ${o.thumb ? '' : 'none'}">${o.thumb ? html`<img src="${o.thumb}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:contain">` : icon('image')}${statusBadge(o.status)}</div>
+            <div class="b">${storeChip(o.store)}<h4>${o.title}</h4><div>${priceBlock(o)}</div>${o.coupon ? html`<div class="small">🎟 ${o.coupon}</div>` : ''}<div class="faint small">${dateTime(o.postedAt || o.createdAt)}</div></div></div>`)}</div>
+          ${data.pages > 1 ? html`<div class="row" style="justify-content:center;margin-top:18px"><button class="btn sm" id="prev" aria-label="Página anterior" ${f.page <= 1 ? 'disabled' : ''}>←</button><span class="mono small">${f.page} / ${data.pages}</span><button class="btn sm" id="next" aria-label="Próxima página" ${f.page >= data.pages ? 'disabled' : ''}>→</button></div>` : ''}`
+      : emptyState('box', 'Nada encontrado', filtered ? 'Confira a escrita ou tire algum filtro.' : 'Os produtos aparecem aqui conforme as ofertas chegam.'));
+    for (const b of $$('[data-st]', view)) b.onclick = () => ((f.status = b.dataset.st), first());
+    const go = (n) => ((f.page += n), load().then(() => $('#found', view)?.scrollIntoView({ block: 'nearest' })));
+    $('#prev', view) && ($('#prev', view).onclick = () => go(-1));
+    $('#next', view) && ($('#next', view).onclick = () => go(1));
+    $('#clear', view) && ($('#clear', view).onclick = (e) => {
+      e.preventDefault();
+      Object.assign(f, { q: '', status: '', store: '', origin: '' });
+      for (const id of ['q', 'store', 'origin']) $(`#${id}`, view).value = '';
+      first();
+    });
     for (const c of $$('[data-id]', view)) {
       const open = () => detail(data.items.find((x) => x.id === c.dataset.id));
       c.onclick = open;
@@ -103,15 +111,32 @@ export async function render(view) {
     }
   };
 
-  async function load(keepFocus = false) {
-    const q = new URLSearchParams({ q: f.q, status: f.status, store: f.store, page: f.page, pageSize: 24 });
-    data = await api(`/api/products?${q}`);
-    draw();
-    if (keepFocus) {
-      const i = $('#q', view);
-      i.focus();
-      i.setSelectionRange(i.value.length, i.value.length);
+  let t = null;
+  $('#q', view).oninput = (e) => {
+    clearTimeout(t);
+    t = setTimeout(() => {
+      const q = e.target.value.trim();
+      if (q !== f.q) (f.q = q), first();
+    }, 250);
+  };
+  for (const id of ['store', 'origin', 'sort']) $(`#${id}`, view).onchange = (e) => ((f[id] = e.target.value), first());
+
+  const first = () => ((f.page = 1), load());
+  async function load() {
+    const mine = ++seq;
+    const box = $('#results', view);
+    if (data && box) box.style.opacity = '.55';
+    try {
+      const d = await api(`/api/products?${new URLSearchParams({ q: f.q, status: f.status, store: f.store, origin: f.origin, sort: f.sort, page: f.page, pageSize: 24 })}`);
+      if (mine !== seq || !$('#results', view)) return; // já tem uma busca mais nova, ou saiu da página
+      data = d;
+      draw();
+    } catch (err) {
+      if (mine !== seq) return;
+      if (!data) throw err;
+      toast(err.message, 'err');
     }
+    if (box) box.style.opacity = '';
   }
   await load();
 }

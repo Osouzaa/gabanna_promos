@@ -5,9 +5,9 @@ import { normalizeMessageContent } from 'baileys';
 import { config, saveConfig } from './config.js';
 import { sendText } from './whatsapp.js';
 import { addManual } from './sources/manual.js';
-import { postNext, queueMode } from './scheduler.js';
+import { postNext, outgoingQueue } from './scheduler.js';
 import { formatOffer } from './format.js';
-import { getQueue, orderedQueue, postedToday } from './db.js';
+import { getQueue, postedToday } from './db.js';
 import { cleanCode } from './coupons.js';
 
 export const remoteState = { last: null, count: 0 };
@@ -67,7 +67,7 @@ function statusText() {
 }
 
 function queueText() {
-  const list = orderedQueue(queueMode()).slice(0, 5);
+  const list = outgoingQueue().slice(0, 5);
   if (!list.length) return 'A fila está vazia.';
   return ['*Próximas ofertas*', ...list.map((o, i) => `${i + 1}. ${o.title.slice(0, 60)}${o.price ? ` · ${brl(o.price)}` : ''}`)].join('\n');
 }
@@ -154,7 +154,7 @@ async function addLinks(jid, text, cmd, urls) {
           const sent = q ? await postNext({ force: true, id: q.id }) : { ok: false, reason: 'não achei na fila' };
           lines.push(sent.ok ? `✅ Postado em ${sent.sent} grupo(s):\n${info}` : `⚠️ Entrou na fila, mas não postou agora (${sent.reason}):\n${info}`);
         } else {
-          const pos = orderedQueue(queueMode()).findIndex((x) => x.key === o.key) + 1;
+          const pos = outgoingQueue().findIndex((x) => x.key === o.key) + 1;
           lines.push(`✅ Na fila${pos ? ` (posição ${pos})` : ''}:\n${info}`);
         }
       } catch (err) {

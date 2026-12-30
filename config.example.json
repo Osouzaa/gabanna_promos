@@ -21,6 +21,10 @@
     "intervalMaxMinutes": 0,
     "batchSize": 1,
     "storeShare": {},
+    "sequence": {
+      "enabled": false,
+      "steps": []
+    },
     "approval": "off"
   },
   "shopee": {

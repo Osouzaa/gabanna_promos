@@ -1,9 +1,30 @@
 // Base do painel: API, ícones, formatação, modal, toast e a prévia do WhatsApp.
 
+// Respostas pedidas com antecedência (ao abrir o painel ou passar o mouse no menu). Cada uma serve
+// uma vez, por poucos segundos, e nenhuma vale depois de uma alteração.
+const WARM_MS = 5000;
+const warm = window.GP_WARM || {};
+export let lastWrite = 0;
+export function prefetch(url) {
+  if (warm[url] && Date.now() - warm[url].at < WARM_MS) return;
+  const res = fetch(url);
+  res.catch(() => {});
+  warm[url] = { at: Date.now(), res };
+}
+function takeWarm(url) {
+  const w = warm[url];
+  delete warm[url];
+  return w && Date.now() - w.at < WARM_MS && w.at > lastWrite ? w.res : null;
+}
+
 export async function api(url, opts = {}) {
   const init = { ...opts, headers: { ...(opts.body !== undefined ? { 'content-type': 'application/json' } : {}), ...(opts.headers || {}) } };
   if (init.body !== undefined && typeof init.body !== 'string') init.body = JSON.stringify(init.body);
-  const res = await fetch(url, init);
+  const write = init.method && init.method !== 'GET';
+  if (write) lastWrite = Date.now();
+  const early = write ? null : takeWarm(url);
+  const res = (early && (await early.catch(() => null))) || (await fetch(url, init));
+  if (write) lastWrite = Date.now();
   if (res.status === 401) {
     location.href = `/login?next=${encodeURIComponent(location.pathname + location.hash)}`;
     throw new Error('Faça login de novo');
@@ -249,7 +270,7 @@ export function phone({ group = 'Grupo de ofertas', sub = 'você', text = '', im
       : html`<div class="pv"><img src="${image}" alt="" loading="lazy" onerror="this.parentNode.remove()"><div class="meta"><b>Gabanna Promos</b><span>${host}</span></div></div>`
     : '';
   return html`<div class="phone"><div class="scr">
-    <div class="wa-top"><div class="av" style="background-image:url(/logo.png)"></div><div class="ellipsis"><b class="ellipsis">${group}</b><span>${sub}</span></div></div>
+    <div class="wa-top"><div class="av" style="background-image:url(/assets/logo-112.webp)"></div><div class="ellipsis"><b class="ellipsis">${group}</b><span>${sub}</span></div></div>
     <div class="wa-body"><div class="bubble">${img}<div class="tx">${raw(waFormat(text))}</div><div class="tm">${clock(Date.now())} ${raw(ticks)}</div></div></div>
   </div></div>`;
 }

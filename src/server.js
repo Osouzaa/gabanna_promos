@@ -7,7 +7,7 @@ import { config, saveConfig } from './config.js';
 import { wa, listGroups, reconnectWhatsApp, resetWhatsApp } from './whatsapp.js';
 import {
   enqueue, recordCoupon, getQueue, getHistory, removeFromQueue, postedToday, getCoupons, removeCoupon,
-  orderedQueue, getOffer, updateOffer, pinOffer, getBlocked, releaseBlocked, removeBlocked, getStats,
+  getOffer, updateOffer, pinOffer, getBlocked, releaseBlocked, removeBlocked, getStats,
   expiresAt, expiredToday, pruneQueue, scheduledOffers,
 } from './db.js';
 import { filters } from './filters.js';
@@ -28,7 +28,7 @@ import { addManual, linkInfo } from './sources/manual.js';
 import { buildCoupon, couponOffer } from './sources/coupon-post.js';
 import { feedView, saveFeedConfig, refreshCoupons, draftCoupon, queueCoupon } from './sources/coupon-feed.js';
 import { collectShopee, shopeeShortLink } from './sources/shopee.js';
-import { postNext, schedulerState, queueMode } from './scheduler.js';
+import { postNext, schedulerState, outgoingQueue } from './scheduler.js';
 import { formatOffer, renderTemplate, templateVars, templateFor, DEFAULT_TEMPLATE, TEMPLATE_STORES, TEMPLATE_BLOCKS } from './format.js';
 import { cloneStats, MEDIA_DIR, recentSenders, processText } from './clone.js';
 import fs from 'node:fs';
@@ -39,6 +39,7 @@ import { heartbeat } from './heartbeat.js';
 import { ml, learnMyParams, toMyMlLink } from './sources/mercadolivre.js';
 
 import { renderSite } from './site.js';
+import { assets, sendPage, thumbRoute, withVersion } from './assets.js';
 import { publicUrl } from './instagram.js';
 import { requireAuth, authorize, currentUser, login, logout, inviteInfo, acceptInvite, isAuthenticated, hasAdmin, refreshAuth } from './auth.js';
 import { publicRoutes, platformRoutes } from './platform.js';
@@ -102,10 +103,10 @@ export function startServer() {
 
   const PUBLIC = path.join(ROOT, 'public');
   // apresentação do site: aberta para todo mundo (o painel fica em /painel)
-  app.get('/', (_req, res) => res.type('html').send(renderSite(publicUrl())));
+  app.get('/', (_req, res) => res.type('html').send(withVersion(renderSite(publicUrl()))));
 
   // ---- Login
-  app.get('/login', (req, res) => (isAuthenticated(req) ? res.redirect('/painel') : res.sendFile(path.join(PUBLIC, 'login.html'))));
+  app.get('/login', (req, res) => (isAuthenticated(req) ? res.redirect('/painel') : sendPage(res, 'login.html')));
   app.get('/api/invite/:token', inviteInfo); // link de convite: a pessoa cria a própria senha
   app.post('/api/invite/:token', express.json(), acceptInvite);
   app.use(audit); // histórico de alterações (o resumo é gravado quando a resposta termina)
@@ -115,18 +116,19 @@ export function startServer() {
     if (!hasAdmin()) await refreshAuth(); // o administrador pode ter sido criado pelo PowerShell com o painel no ar
     res.json({ authenticated: isAuthenticated(req), hasAdmin: hasAdmin(), user: currentUser(req), setup: hasAdmin() ? undefined : process.env.ADMIN_INVITE ? 'convite' : 'comando' });
   });
-  for (const f of ['logo.png', 'favicon.png']) app.get(`/${f}`, (_req, res) => res.sendFile(path.join(PUBLIC, f)));
-  app.use('/assets', express.static(path.join(PUBLIC, 'assets')));
+  for (const f of ['logo.png', 'favicon.png']) app.get(`/${f}`, (_req, res) => res.sendFile(path.join(PUBLIC, f), { maxAge: '7d' }));
+  app.use('/assets', assets);
 
   app.use(requireAuth);
   app.use('/api', authorize); // papéis da equipe (leitor, operador, administrador)
   app.use(express.json({ limit: '12mb' })); // foto enviada pelo painel vem em base64
-  app.get('/painel', (_req, res) => res.sendFile(path.join(PUBLIC, 'index.html')));
+  app.get('/painel', (_req, res) => sendPage(res, 'index.html'));
   app.get('/classico', (_req, res) => res.sendFile(path.join(PUBLIC, 'classico.html')));
   app.use(express.static(PUBLIC));
   platformRoutes(app);
   app.use('/media', express.static(MEDIA_DIR));
-  const thumb = (o) => (o.imagePath ? `/media/${path.basename(o.imagePath)}` : o.imageUrl);
+  app.get('/thumb/:name', thumbRoute);
+  const thumb = (o) => (o.imagePath ? `/thumb/${path.basename(o.imagePath)}` : o.imageUrl);
 
   app.get('/api/status', (_req, res) => {
     res.json({
@@ -232,7 +234,7 @@ export function startServer() {
     pruneQueue();
     const names = await groupNames();
     const later = scheduledOffers().filter((q) => q.scheduledAt > Date.now());
-    const all = [...orderedQueue(queueMode()), ...later, ...getQueue().filter((q) => q.waitingLink)];
+    const all = [...outgoingQueue(), ...later, ...getQueue().filter((q) => q.waitingLink)];
     const clamp = (v, min, max) => Math.min(Math.max(Math.floor(Number(v)) || min, min), max);
     const pageSize = req.query.pageSize ? clamp(req.query.pageSize, 1, 100) : 10;
     const pages = Math.max(1, Math.ceil(all.length / pageSize));

@@ -11,16 +11,37 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
 <script>(function(){try{var t=localStorage.getItem("gp-theme")||"auto";if(t==="auto")t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.theme=t;}catch(e){}})()</script>
 <link rel="stylesheet" href="/assets/app.css">
+<link rel="modulepreload" href="/assets/app.js">
+<link rel="modulepreload" href="/assets/core.js">
+<script>
+// pede os dados da página junto com o código, em vez de esperar um para pedir o outro
+window.GP_DATA = {
+  '': ['/api/overview'], aprovacao: ['/api/approvals'], fila: ['/api/queue?page=1&pageSize=20', '/api/blocked'], sequencia: ['/api/sequence'], cupons: ['/api/coupon-feed'],
+  radar: ['/api/radar'], produtos: ['/api/products?q=&status=&store=&origin=&sort=&page=1&pageSize=24'], grupos: ['/api/group-settings'], mensagens: ['/api/template', '/api/settings/message'],
+  cliques: ['/api/clicks?days=7'], instagram: ['/api/instagram'], conexoes: ['/api/connections', '/api/stores', '/api/settings/alerts'], webhooks: ['/api/webhooks'],
+  configuracoes: ['/api/status', '/api/account', '/api/config', '/api/settings/alerts'],
+};
+window.GP_WARM = {};
+(function () {
+  var page = location.hash.replace(/^#\/?/, '').split(/[?/]/)[0];
+  ['/api/overview'].concat(window.GP_DATA[page] || []).forEach(function (u) {
+    if (window.GP_WARM[u]) return;
+    var p = fetch(u);
+    p.catch(function () {});
+    window.GP_WARM[u] = { at: Date.now(), res: p };
+  });
+})();
+</script>
 </head>
 <body>
 <div class="mobile-bar">
   <button class="btn ghost icon" id="menu-btn" aria-label="Abrir menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
-  <img src="/logo.png" alt=""><b style="font-family:var(--display)">Gabanna Promos</b>
+  <img src="/assets/logo-112.webp" width="42" height="42" alt=""><b style="font-family:var(--display)">Gabanna Promos</b>
   <span class="live right" id="m-live"><i class="dot"></i></span>
 </div>
 <div class="shell">
   <aside class="side" id="side">
-    <div class="brand"><img src="/logo.png" alt=""><div><b id="brand-name">Gabanna Promos</b><span>PLATAFORMA</span></div></div>
+    <div class="brand"><img src="/assets/logo-112.webp" width="42" height="42" alt=""><div><b id="brand-name">Gabanna Promos</b><span>PLATAFORMA</span></div></div>
     <nav class="nav" id="nav" aria-label="Seções"></nav>
     <div class="side-foot">
       <div class="foot-card">

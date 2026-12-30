@@ -95,12 +95,26 @@ test('página pública: mostra os links salvos no painel e recusa endereço estr
   await save({ name: '', groupUrl: '' });
 });
 
+test('arquivos do painel: a versão atual fica guardada no navegador; uma antiga não', async () => {
+  const page = await (await get('/painel')).text();
+  const v = page.match(/"\/assets\/(v-[0-9a-f]{10})\/app\.js"/)?.[1];
+  assert.ok(v, 'a página aponta para a versão');
+  const now = await fetch(`${base}/assets/${v}/pages/queue.js`);
+  assert.equal(now.status, 200);
+  assert.match(now.headers.get('cache-control'), /immutable/);
+  const old = await fetch(`${base}/assets/v-0000000000/core.js`);
+  assert.equal(old.status, 200, 'painel aberto durante a atualização continua funcionando');
+  assert.equal(old.headers.get('cache-control'), 'no-cache');
+  assert.equal((await get('/thumb/nao-existe.jpg')).status, 404);
+  assert.equal((await fetch(`${base}/thumb/x.jpg`, { redirect: 'manual' })).status, 302, 'foto só com login');
+});
+
 test('todas as consultas do painel respondem JSON sem erro', async () => {
   const routes = [
     '/api/overview', '/api/status', '/api/queue', '/api/blocked', '/api/history', '/api/report', '/api/products', '/api/approvals', '/api/groups',
     '/api/group-settings', '/api/stores', '/api/filters', '/api/template', '/api/coupons', '/api/coupon-rules', '/api/senders', '/api/remote',
     '/api/connections', '/api/webhooks', '/api/radar', '/api/instagram', '/api/events', '/api/account', '/api/config', '/api/settings/alerts',
-    '/api/settings/message', '/api/users', '/api/session', '/api/meta', '/api/clicks',
+    '/api/settings/message', '/api/users', '/api/session', '/api/meta', '/api/clicks', '/api/sequence',
   ];
   const falhas = [];
   for (const r of routes) {

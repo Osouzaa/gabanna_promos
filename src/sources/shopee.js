@@ -45,15 +45,28 @@ export async function shopeeShortLink(originUrl) {
   return data.generateShortLink.shortLink;
 }
 
+/** A API às vezes responde "System Error": tenta de novo e, por fim, com a ordem por relevância. */
+async function searchKeyword(keyword) {
+  const tries = [[2, 0], [2, 3000], [1, 3000]]; // [ordem, espera]: 2 = mais vendidos, 1 = relevância
+  for (const [i, [sortType, wait]] of tries.entries()) {
+    if (wait) await new Promise((r) => setTimeout(r, wait));
+    try {
+      const data = await gql(OFFERS_QUERY, { keyword, sortType, page: 1, limit: 30 });
+      if (i) console.log(`[shopee] "${keyword}" respondeu na tentativa ${i + 1} (ordem ${sortType})`);
+      return data.productOfferV2.nodes;
+    } catch (err) {
+      if (!/System Error/.test(err.message) || i === tries.length - 1) throw err;
+    }
+  }
+}
+
 export async function collectShopee() {
   const s = config.shopee;
   if (!s.enabled || !s.appId || !s.secret) return 0;
   let added = 0;
   for (const keyword of s.keywords) {
     try {
-      // sortType 2 = mais vendidos
-      const data = await gql(OFFERS_QUERY, { keyword, sortType: 2, page: 1, limit: 30 });
-      for (const p of data.productOfferV2.nodes) {
+      for (const p of await searchKeyword(keyword)) {
         const discount = Number(p.priceDiscountRate) || 0;
         const commission = Number(p.commissionRate) || 0;
         const rating = Number(p.ratingStar) || 0;

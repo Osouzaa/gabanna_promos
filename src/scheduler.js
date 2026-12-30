@@ -12,6 +12,7 @@ import { emit, offerSummary } from './events.js';
 import { autoPublishInstagram, instagramAuto, stageInstagramImage, publicUrl } from './instagram.js';
 import { trackOffer } from './clicks.js';
 import { offerImage, deleteCard } from './card.js';
+import { activeSteps, orderBySequence, countPosted, countsInSequence } from './sequence.js';
 
 let lastPost = 0;
 let lastSearch = 0;
@@ -85,6 +86,9 @@ function fallbackLink(offer, error = null) {
 /** Ordem de saída: no modo "receber e já enviar" é a ordem de chegada. */
 export const queueMode = () => (config.posting.instant ? 'fifo' : filters().priority);
 
+/** A fila na ordem em que vai sair, já com a sequência de lojas (se estiver ligada). */
+export const outgoingQueue = () => orderBySequence(orderedQueue(queueMode()));
+
 /** Quando sai o próximo post automático (estimativa para o painel), ou null. */
 export function nextPostAt() {
   if (config.posting.paused || !inWindow()) return null;
@@ -102,10 +106,11 @@ function intervalMs() {
 }
 
 /**
- * Próxima da fila respeitando a divisão por loja (posting.storeShare, em %): as do topo e as
+ * Próxima da fila. Com a sequência de lojas ligada, é ela que manda; senão, respeita a divisão por loja (posting.storeShare, em %): as do topo e as
  * adicionadas à mão passam na frente; das outras, sai a da loja que está mais abaixo da meta hoje.
  */
 export function pickNext() {
+  if (activeSteps().length) return outgoingQueue()[0];
   const share = Object.entries(config.posting.storeShare || {}).filter(([, v]) => Number(v) > 0);
   const first = nextOffer(queueMode());
   if (!share.length || !first || first.pinnedAt || first.manual) return first;
@@ -148,7 +153,7 @@ async function sendNext({ force = false, id = null }) {
   const openFor = (o) => p.groups.filter((jid) => groupAccepts(jid, o.store) && groupOpen(jid));
   if (!id && !openFor(next).length && p.groups.some((jid) => groupAccepts(jid, next.store))) {
     // a da vez só serve a grupos que estão fora do horário: passa para a próxima que tenha grupo aberto
-    next = orderedQueue(queueMode()).find((o) => openFor(o).length) || next;
+    next = outgoingQueue().find((o) => openFor(o).length) || next;
   }
   const accepting = p.groups.filter((jid) => groupAccepts(jid, next.store));
   const targets = openFor(next);
@@ -202,6 +207,7 @@ async function sendNext({ force = false, id = null }) {
   const posted = markPosted(offer, sent > 0 ? 'ok' : 'erro', { sentTo, text, groupTexts: Object.keys(groupTexts).length ? groupTexts : undefined, sentAt: Date.now() });
   if (!sent) notifyOwner('post-erro', `❌ Não consegui postar "${offer.title.slice(0, 80)}" em nenhum dos ${targets.length} grupo(s). Veja os logs do robô.`, { everyMs: 3600e3 });
   else if (igImage) autoPublishInstagram(posted, igImage); // também vai para o Instagram (em segundo plano)
+  if (sent && !id && countsInSequence(next)) countPosted(next.store);
   schedulerState.lastPost = lastPost;
   console.log(`[post] "${offer.title.slice(0, 50)}" enviado para ${sent}/${targets.length} grupos`);
   return { ok: sent > 0, offer, sent };

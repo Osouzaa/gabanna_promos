@@ -25,6 +25,7 @@ function schema(kind) {
       updated_at bigint not null, posted_at bigint, data ${J} not null)`,
     'create index if not exists offers_status_idx on offers (status, created_at)',
     'create index if not exists offers_posted_idx on offers (posted_at)',
+    'create index if not exists offers_recent_idx on offers ((coalesce(posted_at, updated_at)))',
     `create table if not exists events (id ${SERIAL[kind]}, at bigint not null, type text not null,
       level text not null, message text not null, data ${J})`,
     'create index if not exists events_at_idx on events (at)',
@@ -63,6 +64,7 @@ async function openSqlite(file) {
   const { DatabaseSync } = await import('node:sqlite');
   const db = new DatabaseSync(file);
   db.exec('pragma journal_mode = wal; pragma synchronous = normal; pragma busy_timeout = 5000;');
+  db.function('sem_acento', { deterministic: true }, (s) => plain(s));
   return {
     kind: 'sqlite',
     query: async (sql, params = []) => {
@@ -202,8 +204,18 @@ export async function countOffers() {
   return Number(r.n);
 }
 
-/** Catálogo de produtos: busca no banco, com filtros e paginação. */
-export async function searchOffers({ q = '', status = '', store = '', origin = '', page = 1, pageSize = 24 } = {}) {
+// busca sem diferenciar acento nem maiúscula: "tenis" acha "Tênis"
+const ACC = 'áàâãäéèêëíìîïóòôõöúùûüçñ';
+const ASC = 'aaaaaeeeeiiiiooooouuuucn';
+const plain = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const plainSql = (col) => (driver.kind === 'sqlite' ? `sem_acento(${col})` : `translate(lower(${col}), '${ACC}${ACC.toUpperCase()}', '${ASC}${ASC}')`);
+const SORTS = {
+  preco: 'price asc nulls last',
+  desconto: 'case when old_price > price and price > 0 then 1 - price / old_price end desc nulls last',
+};
+
+/** Catálogo de produtos: busca no banco (nome, loja e cupom), com filtros, ordem e paginação. */
+export async function searchOffers({ q = '', status = '', store = '', origin = '', sort = '', page = 1, pageSize = 24 } = {}) {
   if (!driver) return { items: [], total: 0 };
   const where = [];
   const params = [];
@@ -220,25 +232,28 @@ export async function searchOffers({ q = '', status = '', store = '', origin = '
     where.push('origin = ?');
     params.push(origin);
   }
-  if (q) {
-    where.push('lower(title) like ?');
-    params.push(`%${q.toLowerCase()}%`);
+  // cada palavra precisa aparecer, em qualquer ordem
+  for (const w of plain(q).split(/\s+/).filter(Boolean).slice(0, 8)) {
+    where.push(`${plainSql("coalesce(title, '') || ' ' || coalesce(store, '') || ' ' || coalesce(coupon, '')")} like ? escape '\\'`);
+    params.push(`%${w.replace(/[\\%_]/g, '\\$&')}%`);
   }
   const w = where.length ? `where ${where.join(' and ')}` : '';
   await flush(); // o que acabou de mudar já aparece
-  const [{ n }] = await driver.query(`select count(*) as n from offers ${w}`, params);
-  const rows = await driver.query(
-    `select data from offers ${w} order by coalesce(posted_at, updated_at) desc limit ? offset ?`,
-    [...params, pageSize, (page - 1) * pageSize],
-  );
+  const order = Object.hasOwn(SORTS, sort) ? `${SORTS[sort]}, ` : '';
+  const [[{ n }], rows] = await Promise.all([
+    driver.query(`select count(*) as n from offers ${w}`, params),
+    driver.query(`select data from offers ${w} order by ${order}coalesce(posted_at, updated_at) desc limit ? offset ?`, [...params, pageSize, (page - 1) * pageSize]),
+  ]);
   return { items: rows.map((r) => parse(r.data)), total: Number(n) };
 }
 
 /** Quantas ofertas por status e por loja (filtros do catálogo). */
 export async function offerFacets() {
   if (!driver) return { status: {}, store: {} };
-  const byStatus = await driver.query('select status, count(*) as n from offers group by status');
-  const byStore = await driver.query("select store, count(*) as n from offers where status = 'posted' group by store");
+  const [byStatus, byStore] = await Promise.all([
+    driver.query('select status, count(*) as n from offers group by status'),
+    driver.query("select store, count(*) as n from offers where status = 'posted' group by store"),
+  ]);
   return {
     status: Object.fromEntries(byStatus.map((r) => [r.status, Number(r.n)])),
     store: Object.fromEntries(byStore.map((r) => [r.store || 'Outra', Number(r.n)])),
@@ -266,6 +281,14 @@ export async function loadEvents({ limit = 50, type = '' } = {}) {
   const rows = type
     ? await driver.query('select * from events where type like ? order by id desc limit ?', [`${type}%`, limit])
     : await driver.query('select * from events order by id desc limit ?', [limit]);
+  return rows.map((r) => ({ id: Number(r.id), at: Number(r.at), type: r.type, level: r.level, message: r.message, data: parse(r.data) }));
+}
+
+/** Linha do tempo de uma oferta, da mais antiga para a mais nova. */
+export async function loadOfferEvents(id) {
+  if (!driver) return [];
+  const field = driver.kind === 'sqlite' ? "json_extract(data, '$.id')" : "data->>'id'";
+  const rows = await driver.query(`select * from events where ${field} = ? order by id limit 200`, [String(id)]);
   return rows.map((r) => ({ id: Number(r.id), at: Number(r.at), type: r.type, level: r.level, message: r.message, data: parse(r.data) }));
 }
 

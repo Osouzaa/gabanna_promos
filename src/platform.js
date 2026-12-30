@@ -6,13 +6,13 @@ import fs from 'node:fs';
 import { config, saveConfig, replaceConfig, loadConfig, DEFAULTS } from './config.js';
 import { wa, listGroups } from './whatsapp.js';
 import {
-  getQueue, getBlocked, getHistory, getStats, postedToday, expiredToday, orderedQueue, scheduledOffers,
+  getQueue, getBlocked, getHistory, getStats, postedToday, expiredToday, scheduledOffers,
   pendingOffers, approveOffer, rejectOffer, enqueue, addBlocked, expiresAt,
 } from './db.js';
-import { storeInfo, searchOffers, offerFacets, loadEvents, loadOffer, dumpAll, restoreAll, checkBackup } from './store.js';
+import { storeInfo, searchOffers, offerFacets, loadEvents, loadOfferEvents, loadOffer, dumpAll, restoreAll, checkBackup } from './store.js';
 import { bus, recentEvents, EVENT_TYPES, emit } from './events.js';
 import { buildReport } from './report.js';
-import { schedulerState, queueMode, nextPostAt } from './scheduler.js';
+import { schedulerState, outgoingQueue, nextPostAt } from './scheduler.js';
 import { formatOffer, formatForGroup, groupAccepts, renderTemplate, templateVars, TEMPLATE_STORES } from './format.js';
 import { processText } from './clone.js';
 import { alertsView, pushAlert } from './alerts.js';
@@ -22,6 +22,8 @@ import { learnMyParams } from './sources/mercadolivre.js';
 import { toMagaluLink } from './sources/manual.js';
 import { siteLink } from './site.js';
 import { clickRoute, clicksReport, trackedGroups } from './clicks.js';
+import { COUPON_STORES } from './coupons.js';
+import { parseSequence, restartSequence, sequencePosition, activeSteps } from './sequence.js';
 import { radarView, runRadar, saveRadarConfig, pelandoRecent } from './sources/radar.js';
 import {
   connectionsView, newState, consumeState, setMlApp, mlAuthUrl, mlCallback, disconnectMl, setMagalu,
@@ -39,7 +41,8 @@ import {
 import { listUsers, addUser, updateUser, removeUser, setOwnPassword, adminPage, ROLES } from './auth.js';
 
 const VERSION = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
-const thumb = (o) => (o.imagePath && fs.existsSync(o.imagePath) ? `/media/${path.basename(o.imagePath)}` : o.imageUrl || null);
+const photo = (o) => (o.imagePath && fs.existsSync(o.imagePath) ? `/media/${path.basename(o.imagePath)}` : o.imageUrl || null);
+const thumb = (o) => (o.imagePath && fs.existsSync(o.imagePath) ? `/thumb/${path.basename(o.imagePath)}` : o.imageUrl || null);
 const originOf = (o) => (o.radar ? 'radar' : o.webhook ? 'webhook' : o.clone ? 'grupo' : o.manual ? 'painel' : 'busca');
 const fail = (res, err, code = 400) => res.status(code).json({ error: err.message || String(err) });
 const today0 = () => new Date().setHours(0, 0, 0, 0);
@@ -154,7 +157,7 @@ export function platformRoutes(app) {
     const names = Object.fromEntries(groupsCache.list.map((g) => [g.id, g.name]));
     const days = Math.min(Math.max(Number(req.query.days) || 14, 1), 60);
     const report = buildReport({ days, history: getHistory(), stats: getStats(), groupNames: names });
-    const ready = orderedQueue(queueMode());
+    const ready = outgoingQueue();
     const events = recentEvents().length >= 20 ? recentEvents().slice(0, 40) : await loadEvents({ limit: 40 });
     const conns = connectionsView();
     const t0 = today0();
@@ -245,7 +248,7 @@ export function platformRoutes(app) {
     const o = getQueue().find((q) => q.id === id) || getBlocked().find((q) => q.id === id) || getHistory().find((q) => q.id === id) || (await loadOffer(id));
     if (!o) return res.status(404).json({ error: 'Oferta não encontrada' });
     await cachedGroups();
-    const events = (await loadEvents({ limit: 2000 })).filter((e) => e.data && String(e.data.id) === String(id)).reverse();
+    const events = await loadOfferEvents(id);
     res.json({
       origin: originOf(o),
       source: o.radar ? { kind: 'radar', name: o.radar, url: o.radarUrl } : o.webhook ? { kind: 'webhook', name: o.webhook } : o.clone && o.sourceGroup ? { kind: 'grupo', name: groupName(o.sourceGroup) } : null,
@@ -264,8 +267,39 @@ export function platformRoutes(app) {
     const q = req.query;
     const page = Math.max(1, Number(q.page) || 1);
     const pageSize = Math.min(Math.max(Number(q.pageSize) || 24, 1), 100);
-    const r = await searchOffers({ q: String(q.q || '').slice(0, 80), status: String(q.status || ''), store: String(q.store || ''), origin: String(q.origin || ''), page, pageSize });
+    const r = await searchOffers({ q: String(q.q || '').slice(0, 80), status: String(q.status || ''), store: String(q.store || ''), origin: String(q.origin || ''), sort: String(q.sort || ''), page, pageSize });
     res.json({ ...r, page, pages: Math.max(1, Math.ceil(r.total / pageSize)), facets: await offerFacets(), items: r.items.map((o) => ({ ...o, thumb: thumb(o), origin: originOf(o) })) });
+  });
+
+  // ---- Sequência de lojas ("3 Shopee, depois 5 Mercado Livre") ----
+  api.get('/sequence', (_req, res) => {
+    const conns = connectionsView();
+    const health = { 'Mercado Livre': conns.mercadolivre.health, Shopee: conns.shopee.health, Amazon: conns.amazon.health, Magalu: conns.magalu.health };
+    const queue = outgoingQueue();
+    const t0 = today0();
+    const today = getHistory().filter((h) => h.result === 'ok' && h.postedAt >= t0);
+    const count = (list, store) => list.filter((o) => o.store === store).length;
+    const { enabled = false, steps = [] } = config.posting.sequence || {};
+    res.json({
+      enabled,
+      steps,
+      position: activeSteps().length ? sequencePosition() : null,
+      stores: COUPON_STORES.map((store) => ({ store, connected: health[store] !== 'off', queued: count(queue, store), postedToday: count(today, store) })),
+      preview: queue.slice(0, 12).map((o) => ({ title: o.title, store: o.store, ahead: !!(o.pinnedAt || o.manual) })),
+    });
+  });
+  api.post('/sequence', (req, res) => {
+    let next;
+    try {
+      next = parseSequence(req.body);
+    } catch (err) {
+      return res.status(400).json({ error: err.message });
+    }
+    const changed = JSON.stringify(next) !== JSON.stringify(config.posting.sequence);
+    config.posting.sequence = next;
+    saveConfig();
+    if (changed) restartSequence();
+    res.json({ ok: true, ...next });
   });
 
   // ---- Cliques nos links das ofertas ----
@@ -298,8 +332,8 @@ export function platformRoutes(app) {
       store: o.store,
       link: o.link,
       text: o.result && o.text && o.postedAt ? o.text : formatOffer(o),
-      image: live && o.price ? `/api/card/${o.id}` : thumb(o),
-      photo: thumb(o),
+      image: live && o.price ? `/api/card/${o.id}` : photo(o),
+      photo: photo(o),
       card: !!config.message.card,
       imageMode: config.message.imageMode,
       groups,

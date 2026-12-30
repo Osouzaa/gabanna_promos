@@ -28,6 +28,7 @@ Abra o painel no navegador. Tudo se configura por lá, sem editar arquivo:
 |---|---|
 | **Dashboard** | Postagens do dia, próximo envio, gráficos, saúde das conexões e o que está acontecendo ao vivo |
 | **Aprovação** | Ofertas esperando o seu ok: aprovar, aprovar no topo, reprovar (uma a uma ou em lote) |
+| **Sequência de lojas** | Quantas ofertas de cada loja saem por vez, ex.: 3 Shopee, depois 5 Mercado Livre |
 | **Fila de envio** | O que vai sair: editar, fixar no topo, agendar, postar agora, trocar a foto |
 | **Cupons** | Cupons puxados sozinhos do Pelando (Mercado Livre, Shopee, Amazon, Magalu), com o seu link: postar com um clique ou ligar a postagem automática. Também dá para montar um cupom à mão |
 | **Radar de ofertas** | Busca promoções sozinho em sites de ofertas e manda para a fila com o seu link |

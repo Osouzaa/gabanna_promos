@@ -135,13 +135,16 @@ export async function render(view) {
     if (tab === 'nova' && data.status.connected) loadOffers('');
   }
 
+  let offersSeq = 0;
   async function loadOffers(q) {
     const box = $('#offers', view);
     if (!box) return;
+    const seq = ++offersSeq;
     const [queued, posted] = await Promise.all([
       api(`/api/products?status=queued&pageSize=30&q=${encodeURIComponent(q)}`),
       api(`/api/products?status=posted&pageSize=30&q=${encodeURIComponent(q)}`),
     ]);
+    if (seq !== offersSeq) return; // já tem uma busca mais nova
     const items = [...queued.items, ...posted.items];
     box.innerHTML = items.length
       ? String(html`${items.map((o) => html`<button class="item ${pick?.id === o.id ? 'on' : ''}" data-pick="${o.id}">
