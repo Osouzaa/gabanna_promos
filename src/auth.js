@@ -212,6 +212,21 @@ export function addUser({ name, password, role }) {
   return { ...publicUser(u), inviteToken: token };
 }
 
+/**
+ * Hospedagem sem terminal: enquanto não existe administrador, devolve um link de uso único para ele
+ * criar a própria senha (ADMIN_INVITE = e-mail ou nome). Cada chamada invalida o link anterior.
+ */
+export function firstAdminInvite(name) {
+  if (!name || hasAdmin()) return null;
+  const u = auth.users.find((x) => x.name === String(name).trim().toLowerCase());
+  if (!u) return addUser({ name, role: 'admin' }).inviteToken;
+  u.role = 'admin';
+  u.hash = null;
+  const token = invite(u);
+  saveUsers();
+  return token;
+}
+
 /** Cria o administrador (ou troca a senha e põe de volta como administrador, se o e-mail já existe). Usado por `npm run admin`. */
 export function saveAdmin(email, password) {
   const n = String(email || '').trim().toLowerCase();

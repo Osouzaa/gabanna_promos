@@ -65,6 +65,17 @@ test('sem administrador ninguém entra, nem pelo próprio PC', async () => {
   assert.equal(run(fakeReq({ socket: { remoteAddress: '127.0.0.1' } })).allowed, false, 'localhost também precisa de login');
 });
 
+test('hospedagem: o primeiro administrador cria a senha por um link de uso único', async () => {
+  assert.equal(A.firstAdminInvite(''), null);
+  const velho = A.firstAdminInvite('dono@teste.com');
+  const novo = A.firstAdminInvite('dono@teste.com'); // reiniciou antes de usar
+  assert.equal(call(A.inviteInfo, velho).code, 404, 'só o último link vale');
+  assert.equal((await tryLogin('dono@teste.com', '')).cookie, null);
+  assert.equal(call(A.acceptInvite, novo, { password: 'senha-do-link-1' }).body.ok, true);
+  assert.equal(A.hasAdmin(), true);
+  assert.equal(A.firstAdminInvite('outro@teste.com'), null, 'com administrador, não gera mais nada');
+});
+
 test('o administrador é criado pelo comando e valida e-mail e senha', () => {
   assert.throws(() => A.saveAdmin('sem-arroba', 'principal-123'), /e-mail válido/);
   assert.throws(() => A.saveAdmin('dono@teste.com', 'curta'), /8 caracteres/);

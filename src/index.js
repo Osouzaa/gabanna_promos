@@ -8,9 +8,9 @@ import { handleRemote } from './remote.js';
 import { learnMyParams } from './sources/mercadolivre.js';
 import { initGerador } from './sources/mlgerador.js';
 import { cleanOrphanMedia, initDb, getQueue } from './db.js';
-import { initAuth } from './auth.js';
+import { initAuth, firstAdminInvite } from './auth.js';
 import { initConnections, refreshMlToken } from './connections.js';
-import { initInstagram, refreshInstagramToken } from './instagram.js';
+import { initInstagram, refreshInstagramToken, publicUrl } from './instagram.js';
 import { initWebhooks } from './webhooks.js';
 import { initRadar, stopRadar } from './sources/radar.js';
 import { initAlerts, stopAlerts } from './alerts.js';
@@ -29,10 +29,16 @@ await Promise.all([initAuth(), initGerador(), initConnections(), initInstagram()
 await initRadar();
 initAlerts();
 await initCouponFeed();
-cleanOrphanMedia(MEDIA_DIR);
+await cleanOrphanMedia(MEDIA_DIR);
 
 // 2. painel e robô
 const server = await startServer();
+try {
+  const token = firstAdminInvite(process.env.ADMIN_INVITE);
+  if (token) console.log(`[painel] crie a senha do administrador (link de uso único): ${publicUrl()}/login?convite=${token}`);
+} catch (err) {
+  console.error('[painel] ADMIN_INVITE:', err.message);
+}
 await learnMyParams();
 // grupo de controle primeiro (comandos e links seus); o resto segue para a cópia de ofertas
 onMessage(async (sock, msg, type) => {
@@ -50,6 +56,7 @@ const jobs = [
     refreshMlToken();
     refreshInstagramToken();
   }, 15 * 60e3),
+  setInterval(() => cleanOrphanMedia(MEDIA_DIR).catch((err) => console.error('[foto] faxina:', err.message)), 3600e3),
   setInterval(() => pruneOffers().catch((err) => console.error('[banco] limpeza:', err.message)), 12 * 3600e3),
 ];
 refreshMlToken();

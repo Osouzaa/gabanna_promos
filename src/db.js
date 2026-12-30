@@ -6,7 +6,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { DATA_DIR } from './paths.js';
 import { config } from './config.js';
-import { kvGet, kvSet, saveOffer, loadOffers, countOffers, saveFile, deleteFile, loadFile, isReady } from './store.js';
+import { kvGet, kvSet, saveOffer, loadOffers, countOffers, saveFile, deleteFile, loadFile, listFiles, isReady } from './store.js';
 import { emit, offerSummary } from './events.js';
 
 const LEGACY_FILE = path.join(DATA_DIR, 'db.json');
@@ -376,17 +376,34 @@ export function pruneOld(keepDays = 7) {
   if (changed) save();
 }
 
-/** Apaga imagens baixadas que não pertencem a nenhuma oferta da fila. */
-export function cleanOrphanMedia(mediaDir) {
+/**
+ * Faxina das fotos (ao ligar e de hora em hora): barrada que venceu não pode mais ser liberada,
+ * então perde a foto; arquivo que não é de nenhuma oferta sai do disco e do banco.
+ */
+export async function cleanOrphanMedia(mediaDir) {
+  for (const b of db.blocked) {
+    if (!b.imagePath || !isExpired(b)) continue;
+    deleteImage(b);
+    b.imagePath = null;
+    saveOffer(b, 'blocked');
+  }
   const used = new Set([...db.queue, ...db.blocked].map((q) => q.imagePath && path.basename(q.imagePath)).filter(Boolean));
   for (const f of fs.readdirSync(mediaDir)) {
-    if (!used.has(f)) fs.rm(path.join(mediaDir, f), { force: true }, () => {});
+    if (used.has(f)) continue;
+    const file = path.join(mediaDir, f);
+    // foto recém-baixada pode ser de uma oferta que ainda está entrando na fila
+    const age = Date.now() - (fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0);
+    if (age > 10 * 60e3) fs.rm(file, { force: true }, () => {});
   }
+  for (const name of await listFiles('media/')) if (diskPersists || !used.has(path.basename(name))) deleteFile(name);
 }
 
-/** Copia a foto da oferta para o banco (sobrevive a deploys). */
+// Disco que sobrevive a deploys (volume do Railway): a foto fica só nele, sem ocupar o banco.
+const diskPersists = !!process.env.RAILWAY_VOLUME_MOUNT_PATH || process.env.DISK_PERSISTS === '1';
+
+/** Sem disco permanente, copia a foto da oferta para o banco (sobrevive a deploys). */
 function persistImage(offer) {
-  if (!offer.imagePath || !isReady()) return;
+  if (diskPersists || !offer.imagePath || !isReady()) return;
   try {
     saveFile(`media/${path.basename(offer.imagePath)}`, fs.readFileSync(offer.imagePath));
   } catch {}

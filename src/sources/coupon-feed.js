@@ -169,7 +169,7 @@ export async function draftCoupon(id) {
 
 export async function queueCoupon(id, { postNow = false, auto = false } = {}) {
   const { item, form, built, warning } = await draftCoupon(id);
-  const offer = couponOffer(built, form);
+  const offer = await couponOffer(built, form);
   // automático respeita a aprovação, se você usa
   const approval = auto ? { forceApproval: (config.posting.approval || 'off') !== 'off' } : { skipApproval: postNow };
   if (!enqueue({ ...offer, ...approval })) return { ok: false, error: 'Esse cupom já está na fila' };

@@ -1,9 +1,7 @@
 // Lê promoções de grupos "fonte", troca os links pelos seus e coloca na fila de postagem.
-import fs from 'node:fs';
-import path from 'node:path';
 import { downloadMediaMessage, normalizeMessageContent } from 'baileys';
 import { config } from './config.js';
-import { DATA_DIR } from './paths.js';
+import { MEDIA_DIR, saveMedia } from './media.js';
 import { enqueue, wasSeenRecently, recordCoupon, addBlocked, isExpired } from './db.js';
 import { checkFilters, stripPromo } from './filters.js';
 import { applyCouponRules, extractCoupons } from './coupons.js';
@@ -11,8 +9,7 @@ import { pricesFromText } from './card.js';
 import { isMlUrl, toMyMlLink } from './sources/mercadolivre.js';
 import { detectStore, convertOtherStore } from './sources/manual.js';
 
-export const MEDIA_DIR = path.join(DATA_DIR, 'media');
-fs.mkdirSync(MEDIA_DIR, { recursive: true });
+export { MEDIA_DIR };
 
 export const cloneStats = { read: 0, queued: 0, skipped: 0, last: null, ignored: [] };
 
@@ -294,9 +291,8 @@ export async function handleMessage(sock, msg, type = 'notify') {
       else console.error('[clone] não baixou a imagem:', err.message);
     }
     if (buf?.length) {
-      offer.imagePath = path.join(MEDIA_DIR, `${msg.key.id}.jpg`);
+      offer.imagePath = await saveMedia(msg.key.id, buf);
       offer.imageUrl = null;
-      fs.writeFileSync(offer.imagePath, buf);
     }
   }
 

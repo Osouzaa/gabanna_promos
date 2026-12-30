@@ -43,7 +43,7 @@ async function openPostgres(url) {
   } catch {}
   const pool = new pg.Pool({
     connectionString: url,
-    max: 5,
+    max: 3, // cada conexão ocupa memória no servidor do banco; o robô grava em fila
     ssl: process.env.PGSSL === 'off' || local ? false : { rejectUnauthorized: false },
   });
   pool.on('error', (err) => console.error('[banco] conexão do Postgres caiu:', err.message));
@@ -279,6 +279,12 @@ export function saveFile(name, buf) {
 
 export function deleteFile(name) {
   schedule(`file:${name}`, () => driver.query('delete from files where name = ?', [name]));
+}
+
+export async function listFiles(prefix) {
+  if (!driver) return [];
+  await flush();
+  return (await driver.query('select name from files where name like ?', [`${prefix}%`])).map((r) => r.name);
 }
 
 export async function loadFile(name) {

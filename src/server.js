@@ -34,6 +34,7 @@ import { cloneStats, MEDIA_DIR, recentSenders, processText } from './clone.js';
 import fs from 'node:fs';
 import { cardData, renderCard, deleteCard } from './card.js';
 import { geradorStatus, generateMeliLink, saveGeradorCurl } from './sources/mlgerador.js';
+import { saveMedia } from './media.js';
 import { heartbeat } from './heartbeat.js';
 import { ml, learnMyParams, toMyMlLink } from './sources/mercadolivre.js';
 
@@ -238,7 +239,7 @@ export function startServer() {
   });
 
   // Editar uma oferta da fila antes de sair.
-  app.patch('/api/queue/:id', (req, res) => {
+  app.patch('/api/queue/:id', async (req, res) => {
     const o = getOffer(req.params.id);
     if (!o) return res.status(404).json({ error: 'Essa oferta não está mais na fila' });
     const b = req.body || {};
@@ -274,8 +275,7 @@ export function startServer() {
     }
     const photo = String(b.imageData || '').match(/^data:image\/(png|jpe?g|webp);base64,(.+)$/);
     if (photo) {
-      fields.imagePath = path.join(MEDIA_DIR, `manual-${crypto.randomUUID()}.${photo[1] === 'jpeg' ? 'jpg' : photo[1]}`);
-      fs.writeFileSync(fields.imagePath, Buffer.from(photo[2], 'base64'));
+      fields.imagePath = await saveMedia(`manual-${crypto.randomUUID()}`, Buffer.from(photo[2], 'base64'));
       if (o.imagePath) fs.rm(o.imagePath, { force: true }, () => {});
     }
     if (!photo && /^https?:\/\//.test(b.imageUrl || '') && b.imageUrl.trim() !== o.imageUrl) {
@@ -528,7 +528,7 @@ export function startServer() {
     const b = req.body || {};
     try {
       const built = await buildCoupon(b);
-      const offer = couponOffer(built, b);
+      const offer = await couponOffer(built, b);
       const now = !!b.postNow && !offer.scheduledAt;
       if (!enqueue({ ...offer, skipApproval: now })) {
         if (offer.imagePath) fs.rm(offer.imagePath, { force: true }, () => {});
@@ -720,7 +720,7 @@ export function startServer() {
         }
         process.exit(1);
       }
-      console.log(`[painel] http://${local ? 'localhost' : host}:${port}${hasAdmin() ? '' : ' (sem administrador: rode npm run admin)'}`);
+      console.log(`[painel] http://${local ? 'localhost' : host}:${port}${hasAdmin() ? '' : ' (sem administrador: rode npm run admin ou defina ADMIN_INVITE)'}`);
       resolve(server);
     });
   });

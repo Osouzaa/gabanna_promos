@@ -1,16 +1,13 @@
 // Postagem de cupom (página Cupons): monta o texto, coloca o seu link de afiliado e cria a
 // oferta para a fila. O texto vai pronto (templated: false), sem passar pelo modelo de produto.
-import fs from 'node:fs';
-import path from 'node:path';
 import crypto from 'node:crypto';
 import { config } from '../config.js';
-import { DATA_DIR } from '../paths.js';
+import { saveMedia } from '../media.js';
 import { cleanCode, COUPON_STORES } from '../coupons.js';
 import { convertOtherStore, detectStore, magaluStoreId } from './manual.js';
 import { geradorStatus, generateMeliLink } from './mlgerador.js';
 import { ml } from './mercadolivre.js';
 
-const MEDIA_DIR = path.join(DATA_DIR, 'media');
 
 /** "CODIGO - o que ele dá", um por linha. Aceita só o código também. */
 export function parseCoupons(text) {
@@ -90,7 +87,7 @@ export async function buildCoupon(input = {}) {
 }
 
 /** Cria a oferta da fila a partir do cupom montado. */
-export function couponOffer(built, input = {}) {
+export async function couponOffer(built, input = {}) {
   const { store, title, coupons, link } = built;
   const text = String(input.text || '').trim().slice(0, 3000) || built.text;
   if (link && !text.includes(link)) throw new Error('O texto precisa continuar com o link');
@@ -108,9 +105,7 @@ export function couponOffer(built, input = {}) {
   let imagePath = null;
   const m = String(input.imageData || '').match(/^data:image\/(png|jpe?g|webp);base64,(.+)$/);
   if (m) {
-    fs.mkdirSync(MEDIA_DIR, { recursive: true });
-    imagePath = path.join(MEDIA_DIR, `manual-${crypto.randomUUID()}.${m[1] === 'jpeg' ? 'jpg' : m[1]}`);
-    fs.writeFileSync(imagePath, Buffer.from(m[2], 'base64'));
+    imagePath = await saveMedia(`manual-${crypto.randomUUID()}`, Buffer.from(m[2], 'base64'));
   }
 
   const codes = coupons.map((c) => c.code);

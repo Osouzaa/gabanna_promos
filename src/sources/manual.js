@@ -1,13 +1,10 @@
 // Links colados manualmente (Mercado Livre, Shein, Amazon, Shopee ou qualquer loja).
 // Tenta preencher título, preço e imagem lendo a página do produto.
 import fs from 'node:fs';
-import path from 'node:path';
 import crypto from 'node:crypto';
 import { config } from '../config.js';
-import { DATA_DIR } from '../paths.js';
+import { saveMedia } from '../media.js';
 
-const MEDIA_DIR = path.join(DATA_DIR, 'media');
-fs.mkdirSync(MEDIA_DIR, { recursive: true });
 import { enqueue } from '../db.js';
 import { shopeeShortLink } from './shopee.js';
 import { toMyMlLink, resolvePage, isSocial, featuredProduct, extractItemId } from './mercadolivre.js';
@@ -216,8 +213,7 @@ export async function addManual(input, { dryRun = false, flags = {} } = {}) {
   let imagePath = null;
   const m = String(input.imageData || '').match(/^data:image\/(png|jpe?g|webp);base64,(.+)$/);
   if (m && !dryRun) {
-    imagePath = path.join(MEDIA_DIR, `manual-${crypto.randomUUID()}.${m[1] === 'jpeg' ? 'jpg' : m[1]}`);
-    fs.writeFileSync(imagePath, Buffer.from(m[2], 'base64'));
+    imagePath = await saveMedia(`manual-${crypto.randomUUID()}`, Buffer.from(m[2], 'base64'));
   }
   const imageUrl = /^https?:\/\//.test(input.imageUrl || '') ? input.imageUrl.trim() : info.imageUrl || null;
 

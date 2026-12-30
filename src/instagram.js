@@ -20,6 +20,8 @@ const GRAPH = 'https://graph.instagram.com';
 const API_VERSION = 'v21.0';
 export const PUBLIC_DIR = path.join(DATA_DIR, 'public');
 fs.mkdirSync(PUBLIC_DIR, { recursive: true });
+// cópias para o Instagram só existem durante a publicação: as de uma execução anterior podem ir embora
+for (const f of fs.readdirSync(PUBLIC_DIR)) fs.rmSync(path.join(PUBLIC_DIR, f), { force: true });
 
 export const ig = { conn: null, last: null, publishing: 0, posts: [], profile: null };
 const KEY = 'conn:instagram';
@@ -211,7 +213,7 @@ export async function stageInstagramImage(image) {
   const name = `${crypto.randomBytes(16).toString('hex')}.jpg`;
   const file = path.join(PUBLIC_DIR, name);
   await sharp(buf).resize(1080, 1080, { fit: 'contain', background: '#ffffff' }).flatten({ background: '#ffffff' }).jpeg({ quality: 90 }).toFile(file);
-  setTimeout(() => fs.rm(file, { force: true }, () => {}), 2 * 3600e3); // some depois de 2 h
+  setTimeout(() => fs.rm(file, { force: true }, () => {}), 30 * 60e3).unref(); // some logo após publicar; isto é a garantia
   return { file, name };
 }
 
@@ -267,6 +269,7 @@ export function autoPublishInstagram(offer, staged) {
   const limit = dailyLimit();
   const { auto24h } = usage24h();
   if (limit > 0 && auto24h >= limit) {
+    if (staged?.file) fs.rm(staged.file, { force: true }, () => {});
     emit('instagram.skipped', `Instagram: limite de ${limit} posts automáticos em 24 h atingido. "${String(offer.title).slice(0, 50)}" não foi publicado lá.`, { ...offerSummary(offer), limit, auto24h }, 'warn');
     alertOnce('ig-limite', `ℹ️ O Instagram atingiu o seu limite de ${limit} posts automáticos em 24 h. As próximas ofertas só saem no WhatsApp até a janela renovar. Para mudar: Conexões → Instagram.`, { everyMs: 6 * 3600e3, level: 'info' });
     return;

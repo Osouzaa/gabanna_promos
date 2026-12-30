@@ -192,9 +192,20 @@ Outras hospedagens: há um `Dockerfile`. Defina `DATABASE_URL`, `SESSION_SECRET`
 | `SESSION_SECRET` | Assina o login (qualquer texto longo e aleatório) |
 | `PUBLIC_URL` | Endereço público (domínio próprio). No Render e no Railway é detectado sozinho |
 | `PGSSL=off` | Desliga SSL do Postgres (raro) |
+| `ADMIN_INVITE` | Sem administrador ainda: escreve no log um link para ele criar a senha |
+| `DISK_PERSISTS=1` | O disco sobrevive a deploys: as fotos não são copiadas para o banco (no Railway com volume é automático) |
 | `TZ` | Fuso (padrão `America/Sao_Paulo`) |
 
 Para rodar os testes também no PostgreSQL: `TEST_DATABASE_URL=postgres://usuario:senha@host:5432/banco npm test` (use um banco de teste: as tabelas são apagadas e recriadas).
+
+## Hospedagem no Railway (PostgreSQL)
+
+1. Crie um projeto com o **PostgreSQL** e um serviço vazio para o robô, os dois na mesma região.
+2. No serviço, crie um **volume** em `/data` e as variáveis `DATABASE_URL=${{Postgres.DATABASE_URL}}`, `RAILWAY_RUN_UID=0` (o robô precisa gravar no volume) e `ADMIN_INVITE` (o e-mail ou nome de acesso do administrador).
+3. Gere o domínio, defina `/health` como verificação de saúde e conecte o repositório. O `Dockerfile` é usado sozinho.
+4. Nos logs aparece um link de uso único para o administrador criar a própria senha.
+
+O volume guarda só as fotos das ofertas que ainda não saíram: cada foto entra reduzida (até 1280 px) e é apagada quando o post sai ou a oferta vence. O resto fica no PostgreSQL. O volume também impede duas versões do robô ligadas ao mesmo tempo durante um deploy. Não ligue o modo *serverless*: ele dorme e derruba o WhatsApp.
 
 ## Produção numa VPS (alternativa)
 
