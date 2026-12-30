@@ -5,6 +5,8 @@
 const WARM_MS = 5000;
 const warm = window.GP_WARM || {};
 export let lastWrite = 0;
+/** Algo mudou no robô: o que foi pedido antes disso não vale mais. */
+export const markStale = () => (lastWrite = Date.now());
 export function prefetch(url) {
   if (warm[url] && Date.now() - warm[url].at < WARM_MS) return;
   const res = fetch(url);

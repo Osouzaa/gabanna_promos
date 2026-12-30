@@ -1,5 +1,5 @@
 import { api, post, html, icon, $, $$, act, toast, inT, ago, storeChip, priceBlock, thumbStyle, ORIGIN, openPreview, waFormat, raw, emptyState, confirmBox } from '../core.js';
-import { refreshOverview, onActivity } from '../app.js';
+import { refreshOverview, onActivity, liveReload } from '../app.js';
 
 const MODES = [
   ['off', 'Desligada', 'Tudo vai direto para a fila'],
@@ -90,10 +90,12 @@ export async function render(view) {
     draw();
   }
   await load();
-  const off = onActivity((e) => e.type === 'offer.pending' && load().then(() => toast('Nova oferta para aprovar')));
+  const off = onActivity((e) => e.type === 'offer.pending' && toast('Nova oferta para aprovar'));
+  const offLive = liveReload(load);
   const t = setInterval(draw, 60e3); // atualiza o "vence em"
   return () => {
     off();
+    offLive();
     clearInterval(t);
   };
 }

@@ -1,5 +1,5 @@
 // Casca da plataforma: menu, rotas (#/pagina), eventos ao vivo e contadores.
-import { api, post, prefetch, lastWrite, html, icon, $, toast, THEMES, getTheme, applyTheme } from './core.js';
+import { api, post, prefetch, lastWrite, markStale, html, icon, $, toast, THEMES, getTheme, applyTheme } from './core.js';
 
 const PAGES = [
   { sep: 'Operação' },
@@ -29,6 +29,41 @@ export const onActivity = (fn) => {
   state.listeners.add(fn);
   return () => state.listeners.delete(fn);
 };
+
+// quem redesenha a página quando algo muda; `last` = quando chegou a última novidade
+const live = { reloaders: new Set(), last: 0, openedAt: 0 };
+/**
+ * Mantém a página em dia sem F5: chama `load` quando chega um evento que interessa, quando a
+ * conexão ao vivo volta, quando a aba volta a ficar visível e, por garantia, a cada minuto.
+ * Várias novidades juntas viram uma consulta só. Devolve a função que desliga.
+ */
+export function liveReload(load, match = /^offer\./, delay = 300) {
+  let timer = null;
+  let running = false;
+  let again = false;
+  const run = async () => {
+    timer = null;
+    if (document.hidden) return; // ao voltar para a aba, atualiza
+    if (running) return void (again = true);
+    running = true;
+    await Promise.resolve().then(load).catch(() => {}); // falhou: tenta na próxima novidade
+    running = false;
+    if (again) (again = false), ask();
+  };
+  const ask = (e) => {
+    if (e && !match.test(e.type)) return;
+    timer ??= setTimeout(run, delay);
+  };
+  live.reloaders.add(ask);
+  const every = setInterval(ask, 60e3);
+  if (live.last >= live.openedAt) ask(); // chegou novidade enquanto a página abria
+  return () => {
+    live.reloaders.delete(ask);
+    clearInterval(every);
+    clearTimeout(timer);
+  };
+}
+const reloadAll = (e) => live.reloaders.forEach((ask) => ask(e));
 
 function renderNav() {
   const cur = route().page;
@@ -91,7 +126,10 @@ function route() {
 }
 
 let cleanup = null;
+let visit = 0;
 async function navigate() {
+  const mine = ++visit;
+  live.openedAt = Date.now();
   const r = route();
   const page = PAGES.find((p) => p.id === r.page) || PAGES[1];
   renderNav();
@@ -99,13 +137,18 @@ async function navigate() {
   for (const o of document.querySelectorAll('.overlay')) o.remove(); // modal aberto não atravessa páginas
   cleanup?.();
   cleanup = null;
-  const view = $('#view');
+  // cada visita desenha na sua própria caixa: resposta atrasada da página anterior não aparece nesta
+  const main = $('#view');
+  const view = document.createElement('div');
+  main.replaceChildren(view);
   view.innerHTML = '<div class="skeleton" style="height:40px;width:280px;margin-bottom:24px"></div><div class="grid g4">' + '<div class="skeleton" style="height:130px"></div>'.repeat(4) + '</div>';
   try {
     const mod = await page.load();
-    if (route().page !== r.page) return; // trocou de página enquanto carregava
-    cleanup = (await mod.render(view, r.query)) || null;
-    view.focus({ preventScroll: true });
+    if (mine !== visit) return; // trocou de página enquanto carregava
+    const off = (await mod.render(view, r.query)) || null;
+    if (mine !== visit) return off?.();
+    cleanup = off;
+    main.focus({ preventScroll: true });
   } catch (err) {
     view.innerHTML = html`<div class="alert bad">${icon('alert')}<div><b>Não consegui abrir esta página.</b><br>${err.message}</div></div>`;
     console.error(err);
@@ -115,17 +158,30 @@ async function navigate() {
 // ---- Ao vivo (Server-Sent Events) -----------------------------------------------------------
 function connectStream() {
   const es = new EventSource('/api/stream');
-  const live = (on) => {
+  const paintLive = (on) => {
     for (const el of [$('#live'), $('#m-live')]) el.innerHTML = html`<i class="dot ${on ? 'ok' : 'warn'}"></i> ${el.id === 'live' ? (on ? 'AO VIVO' : 'RECONECTANDO') : ''}`;
   };
-  es.onopen = () => live(true);
-  es.onerror = () => live(false);
+  let lost = false;
+  es.onopen = () => {
+    paintLive(true);
+    if (lost) reloadAll(); // o que aconteceu durante a queda não foi avisado
+    lost = false;
+  };
+  es.onerror = () => {
+    paintLive(false);
+    lost = true;
+    // o navegador desiste se o servidor responder com erro (ex.: durante uma atualização)
+    if (es.readyState === EventSource.CLOSED) setTimeout(connectStream, 5000);
+  };
   let t = null;
   es.addEventListener('activity', (msg) => {
     const e = JSON.parse(msg.data);
+    markStale();
+    live.last = Date.now();
     for (const fn of state.listeners) fn(e);
+    reloadAll(e);
     clearTimeout(t);
-    t = setTimeout(() => refreshOverview({ force: true }), 400);
+    t = setTimeout(refreshOverview, 400);
   });
 }
 
@@ -158,7 +214,11 @@ refreshOverview();
 navigate();
 connectStream();
 setInterval(() => document.hidden || refreshOverview(), 30e3);
-addEventListener('visibilitychange', () => document.hidden || refreshOverview());
+addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  refreshOverview();
+  reloadAll();
+});
 
 // adianta a próxima página: dados ao passar o mouse (ou tocar) no menu e código quando sobrar tempo
 for (const ev of ['pointerover', 'touchstart', 'focusin'])

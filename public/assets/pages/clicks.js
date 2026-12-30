@@ -1,3 +1,4 @@
+import { liveReload } from '../app.js';
 import { api, post, html, icon, $, $$, act, num, dateTime, storeChip, emptyState } from '../core.js';
 
 export async function render(view) {
@@ -44,4 +45,7 @@ export async function render(view) {
     draw();
   }
   await load();
+  // não mexe na tela enquanto há grupo marcado sem salvar
+  const editing = () => $$('[data-jid]', view).some((x) => x.checked !== d.settings.find((g) => g.jid === x.dataset.jid).on);
+  return liveReload(() => editing() || load(), /^offer\.posted/);
 }

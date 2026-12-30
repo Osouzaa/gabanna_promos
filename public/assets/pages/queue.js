@@ -1,5 +1,5 @@
 import { api, post, del, html, icon, $, $$, act, toast, modal, confirmBox, formData, inT, ago, dateTime, storeChip, priceBlock, thumbStyle, ORIGIN, openPreview, emptyState, brl } from '../core.js';
-import { refreshOverview, onActivity } from '../app.js';
+import { refreshOverview, liveReload } from '../app.js';
 
 /** Modal "Nova oferta": cola o link, busca os dados e coloca na fila (agora ou agendada). */
 export function openAddOffer(onDone) {
@@ -206,13 +206,7 @@ export async function render(view, query) {
   }
   await load();
   if (query.get('nova')) openAddOffer(load);
-  let t = null;
-  const off = onActivity((e) => {
-    if (!/^offer\./.test(e.type)) return;
-    clearTimeout(t);
-    t = setTimeout(load, 500);
-  });
-  return off;
+  return liveReload(load, /^(offer|audit\.change)/);
 }
 
 export { brl };

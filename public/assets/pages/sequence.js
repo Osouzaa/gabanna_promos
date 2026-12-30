@@ -1,3 +1,4 @@
+import { liveReload } from '../app.js';
 import { api, post, html, icon, $, $$, act, num, storeChip, emptyState } from '../core.js';
 
 export async function render(view) {
@@ -10,20 +11,35 @@ export async function render(view) {
   const phrase = () => steps.map((s) => `${s.count || '?'} ${s.store}`).join(', depois ');
   const info = (store) => d.stores.find((s) => s.store === store);
 
-  const stepRow = (s, i) => {
+  // o que muda sozinho em cada etapa: em que ponto está e quantas ofertas a loja tem
+  const stepInfo = (s, i) => {
     const st = info(s.store);
     const now = d.position && !dirty && d.position.i === i;
+    return html`${now ? html`<span class="badge accent">agora: ${d.position.n} de ${s.count}</span>` : ''}
+      ${!st.connected ? html`<span class="badge bad">não conectada</span>` : st.queued ? html`<span class="muted small">${plural(st.queued)} na fila</span>` : html`<span class="badge warn">nada na fila: será pulada</span>`}`;
+  };
+  const stepRow = (s, i) => {
     return html`<div class="row" style="gap:10px;padding:12px 0;border-top:1px solid var(--line)" data-i="${i}">
       <span class="mono faint" style="width:22px">${i + 1}.</span>
       <input type="number" min="1" max="50" value="${s.count}" data-count-of style="width:84px" aria-label="Quantidade da etapa ${i + 1}">
       <select data-store style="width:180px" aria-label="Loja da etapa ${i + 1}">${d.stores.filter((x) => x.connected || x.store === s.store).map((x) => html`<option ${x.store === s.store ? 'selected' : ''}>${x.store}</option>`)}</select>
-      ${now ? html`<span class="badge accent">agora: ${d.position.n} de ${s.count}</span>` : ''}
-      ${!st.connected ? html`<span class="badge bad">não conectada</span>` : st.queued ? html`<span class="muted small">${plural(st.queued)} na fila</span>` : html`<span class="badge warn">nada na fila: será pulada</span>`}
+      <span class="row" style="gap:10px" data-info>${stepInfo(s, i)}</span>
       <div class="row right" style="gap:4px">
         <button class="btn sm ghost" data-a="up" title="Subir" ${i ? '' : 'disabled'}>↑</button>
         <button class="btn sm ghost" data-a="down" title="Descer" ${i < steps.length - 1 ? '' : 'disabled'}>↓</button>
         <button class="btn sm ghost" data-a="del" title="Remover">${icon('trash')}</button>
       </div></div>`;
+  };
+
+  const nextUp = () => html`<div class="card-h"><div><h3>Próximas a sair</h3><div class="hint">${d.position ? 'Pela sequência salva.' : 'Pela ordem atual, sem sequência.'} Atualiza sozinho.</div></div></div>
+          ${d.preview.length ? html`<table class="table"><tbody>${d.preview.map((o, i) => html`<tr><td class="mono faint" style="width:32px">${i + 1}</td><td style="width:140px">${storeChip(o.store)}</td><td><div style="display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden">${o.title}</div>${o.ahead ? html`<span class="badge">passa na frente</span>` : ''}</td></tr>`)}</tbody></table>` : emptyState('queue', 'Fila vazia', 'Quando chegarem ofertas, a ordem aparece aqui.')}`;
+  const storeRows = () => html`${d.stores.map((s) => html`<tr><td>${storeChip(s.store)}${s.connected ? '' : html` <a class="small" href="#/conexoes">conectar</a>`}</td><td style="text-align:right"><b>${num(s.queued)}</b></td><td style="text-align:right">${num(s.postedToday)}</td></tr>`)}`;
+
+  // só a parte que muda sozinha: não mexe no que você está digitando
+  const paintLive = () => {
+    $('#next-up', view).innerHTML = String(nextUp());
+    $('#store-rows', view).innerHTML = String(storeRows());
+    for (const el of $$('[data-i]', view)) $('[data-info]', el).innerHTML = String(stepInfo(steps[el.dataset.i], Number(el.dataset.i)));
   };
 
   const draw = () => {
@@ -41,10 +57,8 @@ export async function render(view) {
         </div>
         <div class="help" style="margin-top:12px">Se a loja da vez não tiver oferta na fila, o robô passa para a próxima etapa em vez de ficar parado. Ofertas no topo, agendadas ou adicionadas por você saem antes e não contam. Lojas fora da sequência só saem quando as outras acabam.</div></div>
       <div class="grid g2" style="align-items:start">
-        <div class="card"><div class="card-h"><div><h3>Próximas a sair</h3><div class="hint">${d.position ? 'Pela sequência salva.' : 'Pela ordem atual, sem sequência.'}</div></div></div>
-          ${d.preview.length ? html`<table class="table"><tbody>${d.preview.map((o, i) => html`<tr><td class="mono faint" style="width:32px">${i + 1}</td><td style="width:140px">${storeChip(o.store)}</td><td><div style="display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden">${o.title}</div>${o.ahead ? html`<span class="badge">passa na frente</span>` : ''}</td></tr>`)}</tbody></table>` : emptyState('queue', 'Fila vazia', 'Quando chegarem ofertas, a ordem aparece aqui.')}</div>
-        <div class="card"><div class="card-h"><h3>Suas lojas</h3></div><table class="table"><thead><tr><th>Loja</th><th style="text-align:right">Na fila</th><th style="text-align:right">Postadas hoje</th></tr></thead><tbody>
-          ${d.stores.map((s) => html`<tr><td>${storeChip(s.store)}${s.connected ? '' : html` <a class="small" href="#/conexoes">conectar</a>`}</td><td style="text-align:right"><b>${num(s.queued)}</b></td><td style="text-align:right">${num(s.postedToday)}</td></tr>`)}</tbody></table></div>
+        <div class="card" id="next-up">${nextUp()}</div>
+        <div class="card"><div class="card-h"><h3>Suas lojas</h3></div><table class="table"><thead><tr><th>Loja</th><th style="text-align:right">Na fila</th><th style="text-align:right">Postadas hoje</th></tr></thead><tbody id="store-rows">${storeRows()}</tbody></table></div>
       </div>`;
     paintPhrase();
     $('#on', view).onchange = (e) => {
@@ -79,8 +93,26 @@ export async function render(view) {
     draw();
   };
 
+  let seq = 0;
+  const saved = (x) => JSON.stringify([x.enabled, x.steps]);
+  async function sync() {
+    const mine = ++seq;
+    const next = await api('/api/sequence');
+    if (mine !== seq) return; // você salvou enquanto a resposta vinha
+    const changed = saved(next) !== saved(d); // alguém mudou a sequência em outra tela
+    const stores = next.stores.some((s, i) => s.connected !== d.stores[i].connected);
+    d = next;
+    if (!dirty && changed) return adopt();
+    if (stores) return draw();
+    paintLive();
+  }
+
   async function load() {
+    seq++;
     d = await api('/api/sequence');
+    adopt();
+  }
+  function adopt() {
     steps = d.steps.map((s) => ({ ...s }));
     enabled = d.enabled;
     dirty = false;
@@ -92,4 +124,5 @@ export async function render(view) {
     draw();
   }
   await load();
+  return liveReload(sync, /^(offer|audit\.change|connection)/);
 }

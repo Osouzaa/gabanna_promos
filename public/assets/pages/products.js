@@ -1,5 +1,6 @@
 import { api, post, toast, html, icon, $, $$, act, modal, num, dateTime, storeChip, priceBlock, statusBadge, STATUS, ORIGIN, openPreview, emptyState, waFormat, raw, brl } from '../core.js';
 import { eventRow } from './dashboard.js';
+import { liveReload } from '../app.js';
 
 const FIELD = { title: 'Título', text: 'Texto', price: 'Preço', oldPrice: 'Preço antigo', coupon: 'Cupom', imageUrl: 'Foto (endereço)', foto: 'Foto' };
 const fmtVal = (k, v) => (v == null || v === '' ? '—' : k === 'price' || k === 'oldPrice' ? brl(v) : String(v).length > 140 ? `${String(v).slice(0, 140)}…` : String(v));
@@ -122,23 +123,27 @@ export async function render(view) {
   for (const id of ['store', 'origin', 'sort']) $(`#${id}`, view).onchange = (e) => ((f[id] = e.target.value), first());
 
   const first = () => ((f.page = 1), load());
-  async function load() {
+  async function load({ quiet = false } = {}) {
     const mine = ++seq;
     const box = $('#results', view);
-    if (data && box) box.style.opacity = '.55';
+    if (data && box && !quiet) box.style.opacity = '.55';
     try {
       const d = await api(`/api/products?${new URLSearchParams({ q: f.q, status: f.status, store: f.store, origin: f.origin, sort: f.sort, page: f.page, pageSize: 24 })}`);
       if (mine !== seq || !$('#results', view)) return; // já tem uma busca mais nova, ou saiu da página
+      const focused = document.activeElement?.closest?.('[data-id]')?.dataset.id;
+      const same = quiet && JSON.stringify(d) === JSON.stringify(data);
       data = d;
-      draw();
+      if (!same) draw();
+      if (!same && focused) $(`[data-id="${focused}"]`, view)?.focus({ preventScroll: true });
     } catch (err) {
       if (mine !== seq) return;
       if (!data) throw err;
-      toast(err.message, 'err');
+      if (!quiet) toast(err.message, 'err');
     }
     if (box) box.style.opacity = '';
   }
   await load();
+  return liveReload(() => load({ quiet: true }), /^offer\./, 700); // o banco grava logo depois do aviso
 }
 
 export { STATUS };

@@ -1,5 +1,5 @@
 import { api, post, html, raw, icon, $, $$, act, num, brl, ago, clock, countdown, storeChip, priceBlock, thumbStyle, ORIGIN, openPreview } from '../core.js';
-import { state, refreshOverview, onActivity } from '../app.js';
+import { state, refreshOverview, onActivity, liveReload } from '../app.js';
 
 export const EV_ICON = {
   'offer.posted': ['send', 'ok'], 'offer.pending': ['clock', 'accent'], 'offer.queued': ['queue', ''], 'offer.approved': ['check', 'ok'],
@@ -84,7 +84,32 @@ const CONN_LABEL = { whatsapp: 'WhatsApp', mercadolivre: 'Mercado Livre', shopee
 const HEALTH = { ok: ['ok', 'Conectado'], warn: ['warn', 'Atenção'], off: ['', 'Desligado'] };
 
 export async function render(view) {
-  const o = (await refreshOverview()) || state.overview;
+  let shown = null;
+  const load = async () => paint(view, (shown = (await refreshOverview()) || state.overview), load);
+  await load();
+  const tick = setInterval(() => {
+    const cd = $('#cd', view);
+    if (cd && shown.scheduler.nextPostAt && shown.kpis.ready) cd.textContent = countdown(shown.scheduler.nextPostAt);
+  }, 1000);
+  const off = onActivity((e) => {
+    const feed = $('#feed', view);
+    if (!feed) return;
+    feed.insertAdjacentHTML('afterbegin', String(eventRow(e, true)));
+    while (feed.children.length > 60) feed.lastElementChild.remove();
+  });
+  const offLive = liveReload(async () => {
+    const top = $('#feed', view)?.scrollTop || 0;
+    await load();
+    $('#feed', view).scrollTop = top;
+  }, /./);
+  return () => {
+    clearInterval(tick);
+    off();
+    offLive();
+  };
+}
+
+function paint(view, o, reload) {
   const k = o.kpis;
   const s = o.scheduler;
   const r = o.report;
@@ -162,28 +187,13 @@ export async function render(view) {
 
   wireDayChart(view, r.perDay);
   for (const b of $$('[data-prev]', view)) b.onclick = () => openPreview(b.dataset.prev);
-  $('#pause', view).onclick = (e) => act(e.currentTarget, () => post('/api/posting/paused', { paused: !s.paused }), s.paused ? 'Postagem retomada' : 'Postagem pausada').then(() => render(view));
+  $('#pause', view).onclick = (e) => act(e.currentTarget, () => post('/api/posting/paused', { paused: !s.paused }), s.paused ? 'Postagem retomada' : 'Postagem pausada').then(reload);
   $('#post-now', view).onclick = (e) =>
     act(e.currentTarget, async () => {
       const r2 = await post('/api/post-now');
       if (!r2.ok) throw new Error(r2.reason || 'Não postou');
       return r2;
     }, (r2) => `Enviado para ${r2.sent} grupo(s)`);
-
-  const tick = setInterval(() => {
-    const cd = $('#cd', view);
-    if (cd && s.nextPostAt && k.ready) cd.textContent = countdown(s.nextPostAt);
-  }, 1000);
-  const off = onActivity((e) => {
-    const feed = $('#feed', view);
-    if (!feed) return;
-    feed.insertAdjacentHTML('afterbegin', String(eventRow(e, true)));
-    while (feed.children.length > 60) feed.lastElementChild.remove();
-  });
-  return () => {
-    clearInterval(tick);
-    off();
-  };
 }
 
 export { ago, brl, raw };
