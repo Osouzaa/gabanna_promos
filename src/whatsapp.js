@@ -56,8 +56,8 @@ let generation = 0;
 let retryTimer = null;
 let resetting = null;
 let versionCache = null;
-const fails = { network: 0, badSession: 0, replaced: 0 };
-const clearFails = () => Object.assign(fails, { network: 0, badSession: 0, replaced: 0 });
+const fails = { network: 0, replaced: 0 };
+const clearFails = () => Object.assign(fails, { network: 0, replaced: 0 });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const within = (promise, ms) => Promise.race([promise, sleep(ms)]);
@@ -77,7 +77,7 @@ const backoff = (n) => Math.min(5000 * 2 ** (n - 1), 120e3);
  * aparece. Ordem: variável WA_VERSION (ex.: "2.3000.123") → o próprio WhatsApp Web → a mais
  * nova entre a lista do Baileys (que atrasa) e KNOWN_VERSION.
  */
-const KNOWN_VERSION = [2, 3000, 1056670190]; // aceita pelo WhatsApp em 01/12/2026
+const KNOWN_VERSION = [2, 3000, 1060042243]; // a que vem com o Baileys 7.3.1 (25/12/2026)
 let versionInfo = ''; // versão e origem da última tentativa (log e painel)
 
 async function waVersion() {
@@ -102,10 +102,10 @@ async function waVersion() {
   return use(KNOWN_VERSION, 'reserva do robô');
 }
 
-/** Fecha o socket atual sem apagar a sessão. */
-function endSocket() {
+/** Fecha o socket atual sem apagar a sessão. A promessa termina quando ele fechou (nunca dá erro). */
+async function endSocket() {
   try {
-    Promise.resolve(wa.sock?.end(undefined)).catch(() => {});
+    await wa.sock?.end(undefined);
   } catch {}
 }
 
@@ -115,7 +115,7 @@ function abandon() {
   clearTimeout(retryTimer);
   wa.nextRetryAt = null;
   wa.qr = null;
-  endSocket();
+  return endSocket();
 }
 
 function retryIn(ms) {
@@ -134,7 +134,7 @@ async function wipeSession() {
 }
 
 /** Decide o que fazer quando a conexão fecha. `paired` = já existe um aparelho conectado salvo. */
-function handleClose(code, paired) {
+export function handleClose(code, paired) {
   const note = (reason) => {
     wa.lastDisconnect = { code: code ?? null, reason, at: Date.now() };
     console.log(`[wpp] ${reason} (código ${code ?? '?'})`);
@@ -167,19 +167,18 @@ function handleClose(code, paired) {
     note(`Ainda sem QR Code lido (código ${code ?? '?'}). Gerando outro`);
     return retryIn(3000);
   }
-  if (code === DisconnectReason.badSession && ++fails.badSession >= 3) {
-    return note('A sessão salva parece inválida. Clique em "Desconectar e gerar QR novo"');
-  }
-  note('A conexão caiu. Reconectando');
+  // código 500 (badSession) é falha do servidor do WhatsApp, não da sessão salva: também tenta de novo
+  note(code === DisconnectReason.badSession ? 'O servidor do WhatsApp falhou. Reconectando' : 'A conexão caiu. Reconectando');
   return retryIn(backoff(++fails.network));
 }
 
 /** Abre a conexão. Nunca lança erro: se falhar, agenda outra tentativa. */
 export async function connectWhatsApp() {
-  abandon();
+  const closing = abandon();
   const mine = generation;
   wa.status = 'conectando';
   try {
+    await within(closing, 5000); // dois sockets na mesma sessão se derrubam: espera o antigo fechar
     const { state, saveCreds } = await useDbAuthState();
     const version = await waVersion();
     if (mine !== generation) return; // outra tentativa começou enquanto esta preparava

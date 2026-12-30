@@ -9,6 +9,9 @@ import { AUTH_DIR } from './paths.js';
 
 const PREFIX = 'wa:';
 const fixFileName = (file) => file?.replace(/\//g, '__')?.replace(/:/g, '-');
+// O Baileys 7.2+ manda guardar um segredo por mensagem (para abrir votos de enquete, edições e
+// reações). O robô não usa nada disso, e nos grupos de promoção encheria o banco sem limite.
+const SKIP_TYPES = new Set(['message-secret']);
 let cache = null; // nome do arquivo → JSON (texto)
 
 async function loadCache() {
@@ -63,6 +66,7 @@ export async function useDbAuthState() {
         },
         set: async (data) => {
           for (const category in data) {
+            if (SKIP_TYPES.has(category)) continue;
             for (const id in data[category]) {
               const value = data[category][id];
               if (value) write(`${category}-${id}.json`, value);

@@ -9,6 +9,7 @@
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
     "admin": "node scripts/admin.js",
+    "wpp-teste": "node scripts/wpp-teste.js",
     "ml-teste": "node scripts/ml-teste.js",
     "test": "node --test"
   },
@@ -16,7 +17,7 @@
     "node": ">=22.13"
   },
   "dependencies": {
-    "baileys": "7.0.0-rc14",
+    "baileys": "^7.3.1",
     "express": "^5.3.0",
     "pg": "^8.23.1",
     "pino": "^10.4.0",
