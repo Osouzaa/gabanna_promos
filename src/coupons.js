@@ -6,7 +6,7 @@
 //  - sem regra: depende de `stores[loja].unknown`: manter, remover ou revisar (vai para Barradas)
 import { config } from './config.js';
 
-export const COUPON_STORES = ['Mercado Livre', 'Shopee', 'Amazon'];
+export const COUPON_STORES = ['Mercado Livre', 'Shopee', 'Amazon', 'Magalu'];
 export const UNKNOWN_ACTIONS = ['keep', 'remove', 'review'];
 
 export function couponRules() {

@@ -6,7 +6,7 @@ import { ROOT } from './paths.js';
 import { config, saveConfig } from './config.js';
 import { wa, listGroups, reconnectWhatsApp, resetWhatsApp } from './whatsapp.js';
 import {
-  getQueue, getHistory, removeFromQueue, postedToday, getCoupons, removeCoupon,
+  enqueue, recordCoupon, getQueue, getHistory, removeFromQueue, postedToday, getCoupons, removeCoupon,
   orderedQueue, getOffer, updateOffer, pinOffer, getBlocked, releaseBlocked, removeBlocked, getStats,
   expiresAt, expiredToday, pruneQueue, scheduledOffers,
 } from './db.js';
@@ -25,6 +25,8 @@ async function cachedGroups() {
   return groupsCache.list;
 }
 import { addManual, linkInfo } from './sources/manual.js';
+import { buildCoupon, couponOffer } from './sources/coupon-post.js';
+import { feedView, saveFeedConfig, refreshCoupons, draftCoupon, queueCoupon } from './sources/coupon-feed.js';
 import { collectShopee, shopeeShortLink } from './sources/shopee.js';
 import { postNext, schedulerState, queueMode } from './scheduler.js';
 import { formatOffer, renderTemplate, templateVars, templateFor, DEFAULT_TEMPLATE, TEMPLATE_STORES, TEMPLATE_BLOCKS } from './format.js';
@@ -35,33 +37,37 @@ import { geradorStatus, generateMeliLink, saveGeradorCurl } from './sources/mlge
 import { heartbeat } from './heartbeat.js';
 import { ml, learnMyParams, toMyMlLink } from './sources/mercadolivre.js';
 
-/** Senha do painel (usuário qualquer). Comparação em tempo constante. */
-function requirePassword(password) {
-  const expected = crypto.createHash('sha256').update(password).digest();
-  return (req, res, next) => {
-    const [scheme, b64] = (req.headers.authorization || '').split(' ');
-    if (scheme === 'Basic' && b64) {
-      const pass = Buffer.from(b64, 'base64').toString().split(':').slice(1).join(':');
-      const got = crypto.createHash('sha256').update(pass).digest();
-      if (crypto.timingSafeEqual(got, expected)) return next();
+import { requireAuth, authorize, currentUser, login, logout, inviteInfo, acceptInvite, isAuthenticated, hasAdmin, refreshAuth } from './auth.js';
+import { publicRoutes, platformRoutes } from './platform.js';
+import { audit } from './audit.js';
+
+/**
+ * Pedidos que mudam algo só podem vir do próprio painel: um site de fora não consegue
+ * disparar ações usando o seu login (o navegador manda o Origin em pedidos de outros sites).
+ */
+function sameOrigin(req, res, next) {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method) || req.path.startsWith('/hooks/')) return next();
+  const origin = req.headers.origin;
+  if (origin && origin !== 'null') {
+    try {
+      if (new URL(origin).host !== req.headers.host) return res.status(403).json({ error: 'Pedido de outro site recusado' });
+    } catch {
+      return res.status(403).json({ error: 'Pedido inválido' });
     }
-    res.set('WWW-Authenticate', 'Basic realm="Gabanna Promos", charset="UTF-8"');
-    res.status(401).send('Senha necessária');
-  };
+  }
+  next();
 }
 
 export function startServer() {
   // Em hospedagens (Render, Railway etc.) a porta vem de PORT e precisa abrir em 0.0.0.0.
   const port = Number(process.env.PORT) || config.panel.port;
   const host = process.env.PANEL_HOST || (process.env.PORT ? '0.0.0.0' : config.panel.host);
-  const password = process.env.PANEL_PASSWORD || config.panel.password;
   const local = ['127.0.0.1', 'localhost', '::1'].includes(host);
-  if (!local && !password) {
-    throw new Error('panel.host está aberto para a rede: defina panel.password no config.json (ou a variável PANEL_PASSWORD) antes de iniciar.');
-  }
 
   const app = express();
   app.disable('x-powered-by');
+  app.enable('case sensitive routing'); // /API/... não é /api/...: login, permissões e histórico olham o caminho exato
+  app.set('trust proxy', 1); // Render, Railway etc.: HTTPS e IP real vêm do proxy
   // sem senha, para monitoramento (pm2, uptime robot etc.)
   app.get('/health', (_req, res) => res.json({ ok: true, whatsapp: wa.status, queue: getQueue().length }));
   // "estamos ativo": sem senha, para monitoramento
@@ -84,9 +90,34 @@ export function startServer() {
       ultimoCicloHa: schedulerState.lastTick ? `${Math.round((Date.now() - schedulerState.lastTick) / 1000)} s` : null,
     });
   });
-  if (password) app.use(requirePassword(password));
+  app.use((_req, res, next) => {
+    res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'SAMEORIGIN' });
+    next();
+  });
+  app.use(sameOrigin);
+  publicRoutes(app); // webhooks de entrada (token na URL) e imagens públicas do Instagram
+
+  // ---- Login
+  const PUBLIC = path.join(ROOT, 'public');
+  app.get('/login', (req, res) => (isAuthenticated(req) ? res.redirect('/') : res.sendFile(path.join(PUBLIC, 'login.html'))));
+  app.get('/api/invite/:token', inviteInfo); // link de convite: a pessoa cria a própria senha
+  app.post('/api/invite/:token', express.json(), acceptInvite);
+  app.use(audit); // histórico de alterações (o resumo é gravado quando a resposta termina)
+  app.post('/api/login', express.json(), login);
+  app.post('/api/logout', (req, _res, next) => ((req.user = currentUser(req)), next()), logout);
+  app.get('/api/session', async (req, res) => {
+    if (!hasAdmin()) await refreshAuth(); // o administrador pode ter sido criado pelo PowerShell com o painel no ar
+    res.json({ authenticated: isAuthenticated(req), hasAdmin: hasAdmin(), user: currentUser(req) });
+  });
+  for (const f of ['logo.png', 'favicon.png']) app.get(`/${f}`, (_req, res) => res.sendFile(path.join(PUBLIC, f)));
+  app.use('/assets', express.static(path.join(PUBLIC, 'assets')));
+
+  app.use(requireAuth);
+  app.use('/api', authorize); // papéis da equipe (leitor, operador, administrador)
   app.use(express.json({ limit: '12mb' })); // foto enviada pelo painel vem em base64
-  app.use(express.static(path.join(ROOT, 'public')));
+  app.get('/classico', (_req, res) => res.sendFile(path.join(PUBLIC, 'classico.html')));
+  app.use(express.static(PUBLIC));
+  platformRoutes(app);
   app.use('/media', express.static(MEDIA_DIR));
   const thumb = (o) => (o.imagePath ? `/media/${path.basename(o.imagePath)}` : o.imageUrl);
 
@@ -256,6 +287,12 @@ export function startServer() {
     const op = 'oldPrice' in fields ? fields.oldPrice : o.oldPrice;
     fields.discount = p && op && op > p ? Math.round((1 - p / op) * 100) : null;
     if (o.clone) fields.discountPct = fields.discount ?? o.discountPct;
+    // revisão: o que mudou, de quê para quê (aparece no detalhe do produto)
+    const changes = ['title', 'text', 'price', 'oldPrice', 'coupon', 'imageUrl']
+      .filter((k) => k in fields && (fields[k] ?? null) !== (o[k] ?? null))
+      .map((k) => ({ field: k, from: o[k] ?? null, to: fields[k] ?? null }));
+    if (photo) changes.push({ field: 'foto', from: null, to: 'foto nova enviada' });
+    if (changes.length) fields.revisions = [...(o.revisions || []), { at: Date.now(), changes }].slice(-30);
     res.json({ ok: true, offer: updateOffer(o.id, fields) });
   });
 
@@ -478,6 +515,65 @@ export function startServer() {
     res.json({ ok: true, kind: couponKind(code) });
   });
 
+  // ---- Página Cupons: prévia e envio de um post de cupom
+  app.post('/api/coupon-post/preview', async (req, res) => {
+    try {
+      const { text, link, warning } = await buildCoupon({ ...req.body, finalLink: undefined });
+      res.json({ text, link, warning });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+  app.post('/api/coupon-post', async (req, res) => {
+    const b = req.body || {};
+    try {
+      const built = await buildCoupon(b);
+      const offer = couponOffer(built, b);
+      const now = !!b.postNow && !offer.scheduledAt;
+      if (!enqueue({ ...offer, skipApproval: now })) {
+        if (offer.imagePath) fs.rm(offer.imagePath, { force: true }, () => {});
+        return res.status(409).json({ error: 'Esse cupom já está na fila' });
+      }
+      // guarda na lista de cupons, para reutilizar depois
+      for (const c of built.coupons) recordCoupon({ code: c.code, store: built.store, title: c.benefit || offer.title, link: built.link });
+      const q = getQueue().find((o) => o.key === offer.key);
+      const sent = now ? await postNext({ force: true, id: q.id }) : null;
+      res.json({ ok: true, pending: q.approval === 'pending', sent: sent && { ok: sent.ok, reason: sent.reason || null } });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  // Cupons encontrados sozinhos (Pelando)
+  app.get('/api/coupon-feed', (_req, res) => res.json(feedView()));
+  app.post('/api/coupon-feed/config', (req, res) => {
+    saveFeedConfig(req.body || {});
+    res.json({ ok: true, ...feedView() });
+  });
+  app.post('/api/coupon-feed/refresh', async (_req, res) => {
+    await refreshCoupons();
+    res.json(feedView());
+  });
+  app.post('/api/coupon-feed/:id/draft', async (req, res) => {
+    try {
+      const { form, built, warning } = await draftCoupon(req.params.id);
+      res.json({ form, text: built.text, link: built.link, warning });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+  app.post('/api/coupon-feed/:id/send', async (req, res) => {
+    try {
+      const postNow = !!req.body?.postNow;
+      const r = await queueCoupon(req.params.id, { postNow });
+      if (!r.ok) return res.status(409).json({ error: r.error });
+      const sent = postNow ? await postNext({ force: true, id: r.queueId }) : null;
+      res.json({ ok: true, warning: r.warning, sent: sent && { ok: sent.ok, reason: sent.reason || null } });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
   // ---- Modelo do post, por loja
   const templateView = () => ({
     stores: TEMPLATE_STORES,
@@ -624,7 +720,7 @@ export function startServer() {
         }
         process.exit(1);
       }
-      console.log(`[painel] http://${local ? 'localhost' : host}:${port}${password ? ' (com senha)' : ''}`);
+      console.log(`[painel] http://${local ? 'localhost' : host}:${port}${hasAdmin() ? '' : ' (sem administrador: rode npm run admin)'}`);
       resolve(server);
     });
   });

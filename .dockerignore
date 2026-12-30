@@ -1,0 +1,11 @@
+node_modules
+.git
+config.json
+data
+auth
+auth*
+.env
+*.log
+test
+scripts/*
+!scripts/admin.js

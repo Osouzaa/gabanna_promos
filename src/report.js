@@ -16,7 +16,8 @@ export function buildReport({ days = 14, history = [], stats = {}, groupNames = 
     return dayKey(d);
   });
 
-  const inRange = history.filter((h) => h.postedAt >= start.getTime());
+  // reprovadas por você não são falha de envio
+  const inRange = history.filter((h) => h.postedAt >= start.getTime() && h.result !== 'rejeitado');
   const ok = inRange.filter((h) => h.result === 'ok');
 
   const perDay = Object.fromEntries(labels.map((d) => [d, { day: d, posts: 0, failed: 0, blocked: stats.blockedByDay?.[d] || 0 }]));
@@ -57,6 +58,7 @@ export function buildReport({ days = 14, history = [], stats = {}, groupNames = 
       posts: ok.length,
       failed: inRange.length - ok.length,
       blocked: Object.values(perDay).reduce((s, d) => s + d.blocked, 0),
+      rejected: history.filter((h) => h.result === 'rejeitado' && h.postedAt >= start.getTime()).length,
       avgPerActiveDay: activeDays ? Math.round((ok.length / activeDays) * 10) / 10 : 0,
       withCoupon: ok.filter((h) => h.coupon).length,
       avgDiscount: discounts.length ? Math.round(discounts.reduce((a, b) => a + b, 0) / discounts.length) : null,

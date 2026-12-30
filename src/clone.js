@@ -31,6 +31,7 @@ function whyNotConverted(url) {
   const store = detectStore(url);
   if (store === 'Shopee') return config.shopee.appId ? 'Falhou converter o link da Shopee' : 'Link da Shopee: falta configurar sua conta de afiliado Shopee';
   if (store === 'Amazon') return config.amazon.tag ? 'Falhou converter o link da Amazon' : 'Link da Amazon: falta configurar sua tag de afiliado Amazon';
+  if (store === 'Magalu') return config.magalu?.store ? 'Falhou converter o link da Magalu' : 'Link da Magalu: falta conectar sua loja Parceiro Magalu';
   if (store === 'Shein') return 'Link da Shein: o robô ainda não converte Shein';
   return `Loja não suportada (${(() => { try { return new URL(url).hostname; } catch { return url; } })()})`;
 }
@@ -232,6 +233,7 @@ export async function processText({ text, jid = '', receivedAt = Date.now() }) {
     link: first.link,
     sourceUrl: first.sourceUrl, // link original do grupo (para conferir casos estranhos)
     sourceGroup: jid, // de qual grupo veio (relatório)
+    originalText: text.slice(0, 3000), // mensagem como chegou (para conferir como o post foi montado)
     receivedAt,
     coupon: rules.coupons[0] || null,
     coupons: rules.coupons.length > 1 ? rules.coupons : null,

@@ -8,15 +8,17 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
+    "admin": "node scripts/admin.js",
     "ml-teste": "node scripts/ml-teste.js",
     "test": "node --test"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22.13"
   },
   "dependencies": {
     "baileys": "7.0.0-rc14",
     "express": "^5.3.0",
+    "pg": "^8.23.1",
     "pino": "^10.4.0",
     "qrcode": "^1.5.4",
     "sharp": "^0.33.5"

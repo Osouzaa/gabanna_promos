@@ -22,6 +22,7 @@ export function detectStore(url) {
   if (/shopee|shp\.ee/.test(h)) return 'Shopee';
   if (/shein/.test(h)) return 'Shein';
   if (/amazon|amzn/.test(h)) return 'Amazon';
+  if (/magazineluiza|magazinevoce|magalu/.test(h)) return 'Magalu';
   return 'Loja';
 }
 
@@ -33,6 +34,28 @@ function applyAmazonTag(url) {
   if (!/amazon\./.test(u.hostname)) return url; // links amzn.to já vêm com a tag de quem gerou
   u.searchParams.set('tag', tag);
   return u.toString();
+}
+
+/** Nome da sua loja Parceiro Magalu como aparece no link (ex.: "magazinegabanna"). */
+export function magaluStoreId(v = config.magalu?.store) {
+  const id = String(v || '').trim().toLowerCase().replace(/^https?:\/\/[^/]+\//, '').replace(/\/.*$/, '').replace(/[^a-z0-9_-]/g, '');
+  if (!id) return '';
+  return id.startsWith('magazine') ? id : `magazine${id}`;
+}
+
+/**
+ * Magalu: troca qualquer link de produto (magazineluiza.com.br ou a loja de outro parceiro em
+ * magazinevoce.com.br) pelo link da SUA loja Parceiro Magalu. Retorna null se não der.
+ */
+export function toMagaluLink(url) {
+  const id = magaluStoreId();
+  if (!id) return null;
+  const u = new URL(url);
+  let p = u.pathname;
+  if (/(^|\.)magazinevoce\.com\.br$/.test(u.hostname)) p = p.replace(/^\/[^/]+/, '');
+  else if (!/(^|\.)magazineluiza\.com\.br$/.test(u.hostname)) return null;
+  if (!/\/p\/[^/]+/.test(p)) return null;
+  return `https://www.magazinevoce.com.br/${id}${p}`;
 }
 
 /**
@@ -51,6 +74,12 @@ export async function convertOtherStore(url, store) {
     const final = (await fetch(url, { headers: { 'User-Agent': UA } })).url;
     const clean = new URL(final);
     return shopeeShortLink(clean.origin + clean.pathname);
+  }
+  if (store === 'Magalu' && magaluStoreId()) {
+    // link curto (divulgador, magalu.lu...): segue até a página do produto
+    const host = new URL(url).hostname;
+    const final = /magazineluiza\.com\.br|magazinevoce\.com\.br/.test(host) ? url : (await fetch(url, { headers: { 'User-Agent': UA } })).url;
+    return toMagaluLink(final);
   }
   return null;
 }
@@ -154,7 +183,7 @@ export async function linkInfo(url) {
  * Adiciona um link na fila. Campos preenchidos no painel valem mais do que o lido da página.
  * input = { link, title?, price?, oldPrice?, coupon?, imageUrl?, imageData? }
  */
-export async function addManual(input, { dryRun = false } = {}) {
+export async function addManual(input, { dryRun = false, flags = {} } = {}) {
   let link = input.link.trim();
   let store = detectStore(link);
   let info = {};
@@ -174,6 +203,7 @@ export async function addManual(input, { dryRun = false } = {}) {
     if (store === 'Loja' && info.finalUrl) store = detectStore(info.finalUrl);
   }
   if (store === 'Amazon') link = applyAmazonTag(link);
+  if (store === 'Magalu') link = (await convertOtherStore(link, 'Magalu').catch(() => null)) || link;
   if (store === 'Shopee' && config.shopee.appId && !/shp\.ee|s\.shopee/.test(link)) {
     try {
       link = await shopeeShortLink(link);
@@ -212,6 +242,8 @@ export async function addManual(input, { dryRun = false } = {}) {
     score: 0,
     manual: true,
     scheduledAt: input.scheduledAt || undefined,
+    // webhook: { webhook: nome do endpoint, skipApproval, forceApproval }
+    ...flags,
   };
   if (dryRun) return { ok: true, offer };
   const ok = enqueue(offer);

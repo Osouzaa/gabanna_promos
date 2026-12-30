@@ -1,24 +1,65 @@
-// Armazenamento simples em JSON (suficiente para uso pessoal).
+// Dados do robô: fila, aprovação, barradas, histórico, cupons e contadores.
+// Tudo fica em memória (as funções são síncronas e rápidas) e cada mudança é gravada no
+// banco de dados em segundo plano (src/store.js).
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { DATA_DIR } from './paths.js';
 import { config } from './config.js';
+import { kvGet, kvSet, saveOffer, loadOffers, countOffers, saveFile, deleteFile, loadFile, isReady } from './store.js';
+import { emit, offerSummary } from './events.js';
 
-const FILE = path.join(DATA_DIR, 'db.json');
+const LEGACY_FILE = path.join(DATA_DIR, 'db.json');
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
 // blocked = ofertas que não entraram na fila (filtro ou produto que não confere), para revisar
-const empty = { queue: [], history: [], seen: {}, coupons: {}, blocked: [], stats: { blockedByDay: {} } };
-const db = fs.existsSync(FILE) ? { ...empty, ...JSON.parse(fs.readFileSync(FILE, 'utf8')) } : empty;
-// db.json de versões anteriores não tem todos os contadores
-db.stats.blockedByDay ??= {};
-db.stats.expiredByDay ??= {};
+const db = { queue: [], history: [], seen: {}, coupons: {}, blocked: [], stats: { blockedByDay: {}, expiredByDay: {}, rejectedByDay: {} } };
 
+/** Ao ligar: carrega do banco (ou migra o antigo data/db.json para o banco). */
+export async function initDb() {
+  if ((await countOffers()) === 0 && !(await kvGet('db:seen')) && fs.existsSync(LEGACY_FILE)) {
+    const old = JSON.parse(fs.readFileSync(LEGACY_FILE, 'utf8'));
+    Object.assign(db, { queue: old.queue || [], history: old.history || [], blocked: old.blocked || [], seen: old.seen || {}, coupons: old.coupons || {} });
+    Object.assign(db.stats, old.stats || {});
+    for (const q of db.queue) track(q);
+    for (const b of db.blocked) saveOffer(b, 'blocked');
+    for (const h of db.history) saveOffer(h, historyStatus(h));
+    save();
+    console.log(`[banco] data/db.json migrado: ${db.queue.length} na fila, ${db.history.length} no histórico`);
+    return;
+  }
+  db.queue = (await loadOffers(['queued', 'pending'])).map(clean).sort((a, b) => a.createdAt - b.createdAt);
+  db.blocked = (await loadOffers(['blocked'], 100)).map(clean);
+  db.history = (await loadOffers(['posted', 'failed', 'rejected'], 3000)).map(clean);
+  db.seen = (await kvGet('db:seen')) || {};
+  db.coupons = (await kvGet('db:coupons')) || {};
+  Object.assign(db.stats, (await kvGet('db:stats')) || {});
+  // fotos das ofertas: o disco da hospedagem é apagado a cada deploy, o banco tem a cópia
+  for (const o of [...db.queue, ...db.blocked]) {
+    if (!o.imagePath || fs.existsSync(o.imagePath)) continue;
+    const local = path.join(DATA_DIR, 'media', path.basename(o.imagePath));
+    const buf = await loadFile(`media/${path.basename(o.imagePath)}`);
+    if (buf) {
+      fs.mkdirSync(path.dirname(local), { recursive: true });
+      fs.writeFileSync(local, buf);
+      o.imagePath = local;
+    } else {
+      o.imagePath = null;
+    }
+  }
+}
+
+const clean = ({ status, ...o }) => o;
+const historyStatus = (h) => (h.result === 'ok' ? 'posted' : h.result === 'rejeitado' ? 'rejected' : 'failed');
+const queueStatus = (q) => (q.approval === 'pending' ? 'pending' : 'queued');
+const track = (q) => saveOffer(q, queueStatus(q));
+
+/** Grava os contadores (as ofertas são gravadas uma a uma, quando mudam). */
 export function save() {
-  const tmp = FILE + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(db, null, 2));
-  fs.renameSync(tmp, FILE);
+  if (!isReady()) return;
+  kvSet('db:seen', db.seen);
+  kvSet('db:coupons', db.coupons);
+  kvSet('db:stats', db.stats);
 }
 
 const SEEN_DAYS = 7; // a busca automática da Shopee não repete o mesmo produto por 7 dias
@@ -33,6 +74,19 @@ export function wasSeenRecently(key, hours = Number(config.clone.repeatHours) ||
 }
 
 /**
+ * Precisa de aprovação antes de sair? `posting.approval`:
+ * 'off' = nada; 'auto' = só as automáticas (grupos copiados, busca da Shopee, webhooks);
+ * 'all' = tudo, até as adicionadas no painel. Agendadas por você nunca esperam.
+ */
+export function needsApproval(offer) {
+  const mode = config.posting.approval || 'off';
+  if (offer.forceApproval) return true;
+  if (mode === 'off' || offer.scheduledAt || offer.skipApproval) return false;
+  if (mode === 'all') return true;
+  return !offer.manual || !!offer.webhook;
+}
+
+/**
  * Adiciona oferta na fila. offer = { key, store, title, price, oldPrice, discount,
  * imageUrl, link, coupon, score, manual }
  */
@@ -40,9 +94,48 @@ export function enqueue(offer) {
   const search = !offer.clone && !offer.manual; // achada pela busca da Shopee
   const seen = wasSeenRecently(offer.key, search ? SEEN_DAYS * 24 : undefined);
   if (seen || db.queue.some((q) => q.key === offer.key)) return false;
-  db.queue.push({ id: crypto.randomUUID(), createdAt: Date.now(), ...offer });
-  save();
+  const { skipApproval, forceApproval, ...rest } = offer;
+  const q = { id: crypto.randomUUID(), createdAt: Date.now(), ...rest };
+  if (needsApproval(offer)) q.approval = 'pending';
+  db.queue.push(q);
+  persistImage(q);
+  track(q);
+  if (q.approval === 'pending') emit('offer.pending', `Aguardando aprovação: ${short(q.title)}`, offerSummary(q));
+  else emit('offer.queued', `Na fila: ${short(q.title)}`, offerSummary(q));
   return true;
+}
+
+const short = (t) => String(t || '').slice(0, 70);
+
+/** Ofertas esperando aprovação, a mais antiga primeiro (é a que vence antes). */
+export const pendingOffers = () => db.queue.filter((q) => q.approval === 'pending').sort((a, b) => a.createdAt - b.createdAt);
+
+/** Aprova: a oferta entra na ordem da fila. `top` = vai direto para o topo. */
+export function approveOffer(id, { top = false } = {}) {
+  const o = getOffer(id);
+  if (!o) return null;
+  o.approval = 'approved';
+  o.approvedAt = Date.now();
+  if (top) o.pinnedAt = Date.now();
+  track(o);
+  emit('offer.approved', `Aprovada: ${short(o.title)}`, offerSummary(o));
+  return o;
+}
+
+/** Reprova: sai da fila e fica no histórico como reprovada (não conta como falha). */
+export function rejectOffer(id, reason = '') {
+  const o = getOffer(id);
+  if (!o) return null;
+  db.queue = db.queue.filter((q) => q.id !== id);
+  deleteImage(o);
+  const h = { ...o, postedAt: Date.now(), result: 'rejeitado', rejectReason: reason || null };
+  db.history.unshift(h);
+  db.history = db.history.slice(0, 3000);
+  db.stats.rejectedByDay[today()] = (db.stats.rejectedByDay[today()] || 0) + 1;
+  saveOffer(h, 'rejected');
+  save();
+  emit('offer.rejected', `Reprovada: ${short(o.title)}`, offerSummary(o));
+  return h;
 }
 
 /**
@@ -54,10 +147,11 @@ export function enqueue(offer) {
  *    'recent' = a mais nova primeiro (promoção fresca) · 'discount' = maior desconto ·
  *    'coupon' = as com cupom primeiro;
  * 4. Shopee por pontuação.
+ * Ofertas esperando aprovação não entram.
  */
 export function orderedQueue(mode = 'recent') {
   // agendadas só entram na ordem quando chega a hora
-  const ready = db.queue.filter((q) => !q.waitingLink && !(q.scheduledAt > Date.now()));
+  const ready = db.queue.filter((q) => !q.waitingLink && q.approval !== 'pending' && !(q.scheduledAt > Date.now()));
   const pinned = ready.filter((q) => q.pinnedAt).sort((a, b) => b.pinnedAt - a.pinnedAt);
   const rest = ready.filter((q) => !q.pinnedAt);
   const manual = rest.filter((q) => q.manual).sort((a, b) => a.createdAt - b.createdAt);
@@ -82,7 +176,7 @@ export function nextOffer(mode) {
 
 export const getOffer = (id) => db.queue.find((q) => q.id === id);
 
-export const scheduledOffers = () => db.queue.filter((q) => q.scheduledAt).sort((a, b) => a.scheduledAt - b.scheduledAt);
+export const scheduledOffers = () => db.queue.filter((q) => q.scheduledAt && q.approval !== 'pending').sort((a, b) => a.scheduledAt - b.scheduledAt);
 
 /** Manda a oferta para o topo da fila (ou tira do topo). */
 export function pinOffer(id, pinned = true) {
@@ -94,11 +188,15 @@ const today = () => new Date().toLocaleDateString('sv-SE'); // AAAA-MM-DD no fus
 
 /** Guarda uma oferta que não entrou na fila, com o motivo, para você revisar. */
 export function addBlocked(offer, reason) {
-  db.blocked.unshift({ id: crypto.randomUUID(), createdAt: Date.now(), ...offer, blockedReason: reason });
+  const b = { id: crypto.randomUUID(), createdAt: Date.now(), ...offer, blockedReason: reason };
+  db.blocked.unshift(b);
   for (const old of db.blocked.slice(100)) deleteImage(old);
   db.blocked = db.blocked.slice(0, 100);
   db.stats.blockedByDay[today()] = (db.stats.blockedByDay[today()] || 0) + 1;
+  persistImage(b);
+  saveOffer(b, 'blocked');
   save();
+  emit('offer.blocked', `Barrada: ${short(b.title)} (${reason})`, { ...offerSummary(b), reason });
 }
 
 export const getBlocked = () => db.blocked;
@@ -115,20 +213,24 @@ export function releaseBlocked(id, transform = (o) => o) {
   if (isExpired(offer)) return { error: 'Essa oferta venceu: o preço ou o cupom pode não valer mais' };
   db.blocked = db.blocked.filter((x) => x.id !== id);
   if (db.queue.some((q) => q.key === offer.key)) {
-    save();
+    saveOffer(b, 'removed');
     return { error: 'Essa oferta já está na fila' };
   }
-  const q = { ...transform(offer), id: crypto.randomUUID(), createdAt: Date.now(), pinnedAt: Date.now() };
+  // liberada por você = já aprovada
+  const q = { ...transform(offer), id: b.id, createdAt: Date.now(), pinnedAt: Date.now(), approval: 'approved' };
   db.queue.push(q);
-  save();
+  track(q);
+  emit('offer.queued', `Liberada para a fila: ${short(q.title)}`, offerSummary(q));
   return { offer: q };
 }
 
 export function removeBlocked(id) {
   const b = db.blocked.find((x) => x.id === id);
-  if (b) deleteImage(b);
+  if (b) {
+    deleteImage(b);
+    saveOffer(b, 'removed');
+  }
   db.blocked = db.blocked.filter((x) => x.id !== id);
-  save();
 }
 
 export const getStats = () => db.stats;
@@ -138,7 +240,8 @@ export function updateOffer(id, fields) {
   const offer = db.queue.find((q) => q.id === id);
   if (!offer) return null;
   Object.assign(offer, fields);
-  save();
+  if ('imagePath' in fields) persistImage(offer);
+  track(offer);
   return offer;
 }
 
@@ -147,26 +250,34 @@ export function retryWaitingLinks() {
   let n = 0;
   for (const q of db.queue) if (q.waitingLink) {
     delete q.waitingLink;
+    track(q);
     n++;
   }
-  if (n) save();
   return n;
 }
 
-export function markPosted(offer, result) {
+/** `extra` = detalhes do envio (grupos que receberam, Instagram...). */
+export function markPosted(offer, result, extra = {}) {
   db.queue = db.queue.filter((q) => q.id !== offer.id);
   deleteImage(offer);
   db.seen[offer.key] = Date.now();
-  db.history.unshift({ ...offer, postedAt: Date.now(), result });
+  const h = { ...offer, ...extra, postedAt: Date.now(), result };
+  db.history.unshift(h);
   db.history = db.history.slice(0, 3000); // ~2 meses a 40/dia, para o relatório
+  saveOffer(h, historyStatus(h));
   save();
+  if (result === 'ok') emit('offer.posted', `Postada em ${extra.sentTo?.length ?? '?'} grupo(s): ${short(offer.title)}`, { ...offerSummary(h), groups: extra.sentTo?.length ?? null });
+  else emit('offer.failed', `Falhou ao postar: ${short(offer.title)}`, offerSummary(h), 'error');
+  return h;
 }
 
 export function removeFromQueue(id) {
   const offer = db.queue.find((q) => q.id === id);
-  if (offer) deleteImage(offer);
+  if (offer) {
+    deleteImage(offer);
+    saveOffer(offer, 'removed');
+  }
   db.queue = db.queue.filter((q) => q.id !== id);
-  save();
 }
 
 export function postedToday() {
@@ -190,6 +301,8 @@ const hasCoupon = (q) => !!q.coupon || !!(q.couponPrice && q.price && q.couponPr
  * copiada de grupo: `clone.maxAgeHours`; Shopee: 24h. À mão e sem cupom não vence.
  */
 export function expiresAt(q) {
+  // cupom com data de fim informada: vale a data
+  if (q.validUntil) return q.validUntil;
   // agendada: a validade conta a partir da hora marcada
   const base = q.scheduledAt ?? q.receivedAt ?? q.createdAt ?? Date.now();
   const limits = [];
@@ -213,6 +326,8 @@ export function pruneQueue() {
   if (!expired.size) return 0;
   for (const q of expired) {
     deleteImage(q);
+    saveOffer(q, 'expired');
+    emit('offer.expired', `Venceu na fila: ${short(q.title)}`, offerSummary(q), 'warn');
     console.log(`[fila] venceu e saiu: "${String(q.title).slice(0, 50)}"`);
   }
   db.queue = db.queue.filter((q) => !expired.has(q));
@@ -269,6 +384,16 @@ export function cleanOrphanMedia(mediaDir) {
   }
 }
 
+/** Copia a foto da oferta para o banco (sobrevive a deploys). */
+function persistImage(offer) {
+  if (!offer.imagePath || !isReady()) return;
+  try {
+    saveFile(`media/${path.basename(offer.imagePath)}`, fs.readFileSync(offer.imagePath));
+  } catch {}
+}
+
 function deleteImage(offer) {
-  if (offer.imagePath) fs.rm(offer.imagePath, { force: true }, () => {});
+  if (!offer.imagePath) return;
+  fs.rm(offer.imagePath, { force: true }, () => {});
+  if (isReady()) deleteFile(`media/${path.basename(offer.imagePath)}`);
 }

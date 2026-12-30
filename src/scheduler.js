@@ -1,13 +1,15 @@
 // Loop automático: busca ofertas e posta respeitando horário, intervalo e limite diário.
 import fs from 'node:fs';
 import { config } from './config.js';
-import { nextOffer, getOffer, markPosted, postedToday, pruneQueue, pruneOld, updateOffer, retryWaitingLinks, isExpired, inFlight, orderedQueue, scheduledOffers, getHistory } from './db.js';
+import { nextOffer, getOffer, markPosted, removeFromQueue, postedToday, pruneQueue, pruneOld, updateOffer, retryWaitingLinks, isExpired, inFlight, orderedQueue, scheduledOffers, getHistory } from './db.js';
 import { filters } from './filters.js';
 import { generateMeliLink, geradorStatus, gerador } from './sources/mlgerador.js';
 import { ml, productPhoto } from './sources/mercadolivre.js';
 import { collectShopee } from './sources/shopee.js';
 import { wa, sendOffer, buildLinkPreview, notifyOwner } from './whatsapp.js';
-import { formatOffer } from './format.js';
+import { formatOffer, formatForGroup, groupAccepts, groupOpen } from './format.js';
+import { emit, offerSummary } from './events.js';
+import { autoPublishInstagram, instagramAuto, stageInstagramImage } from './instagram.js';
 import { offerImage, deleteCard } from './card.js';
 
 let lastPost = 0;
@@ -36,7 +38,7 @@ const isMeliLa = (url) => /^https?:\/\/meli\.la\//i.test(url || '');
  * nunca deixar de postar. Sempre devolve a oferta.
  */
 export async function ensureMeliLink(offer) {
-  if (offer.store !== 'Mercado Livre' || isMeliLa(offer.link)) return offer;
+  if (offer.linkFinal || offer.store !== 'Mercado Livre' || isMeliLa(offer.link)) return offer;
   if (!geradorStatus().configured) {
     notifyOwner('gerador', '⚠️ O gerador de links do Mercado Livre não está conectado: as ofertas do ML estão saindo com o link padrão (sem "Indicado por").\n\nAbra o painel → Configurações → Mercado Livre e cole o cURL do createLink.');
     return fallbackLink(offer);
@@ -56,7 +58,7 @@ export async function ensureMeliLink(offer) {
 /** Oferta do ML sem foto (a mensagem do grupo veio sem): busca a foto do produto pelo seu meli.la. */
 async function ensurePhoto(offer) {
   const hasPhoto = offer.imageUrl || (offer.imagePath && fs.existsSync(offer.imagePath));
-  if (hasPhoto || offer.store !== 'Mercado Livre' || !isMeliLa(offer.link)) return offer;
+  if (hasPhoto || offer.kind === 'cupom' || offer.store !== 'Mercado Livre' || !isMeliLa(offer.link)) return offer;
   try {
     const imageUrl = await productPhoto(offer.link, offer.key?.replace(/^ml:/, ''));
     if (imageUrl) return updateOffer(offer.id, { imagePath: null, imageUrl }) || offer;
@@ -81,6 +83,12 @@ function fallbackLink(offer, error = null) {
 
 /** Ordem de saída: no modo "receber e já enviar" é a ordem de chegada. */
 export const queueMode = () => (config.posting.instant ? 'fifo' : filters().priority);
+
+/** Quando sai o próximo post automático (estimativa para o painel), ou null. */
+export function nextPostAt() {
+  if (config.posting.paused || !inWindow()) return null;
+  return Math.max(Date.now(), lastPost + intervalMs());
+}
 
 /** Espera entre um post e outro. */
 function intervalMs() {
@@ -133,8 +141,22 @@ async function sendNext({ force = false, id = null }) {
   const chosenExpired = !!chosen && isExpired(chosen);
   pruneQueue(); // nunca anuncia oferta vencida
   if (chosenExpired) return { ok: false, reason: 'Essa oferta venceu e saiu da fila' };
-  const next = id ? getOffer(id) : pickNext();
+  let next = id ? getOffer(id) : pickNext();
   if (!next) return { ok: false, reason: id ? 'Essa oferta não está mais na fila' : 'Fila vazia' };
+  // grupos que recebem essa loja agora (cada grupo pode aceitar só algumas lojas, estar pausado ou ter horário)
+  const openFor = (o) => p.groups.filter((jid) => groupAccepts(jid, o.store) && groupOpen(jid));
+  if (!id && !openFor(next).length && p.groups.some((jid) => groupAccepts(jid, next.store))) {
+    // a da vez só serve a grupos que estão fora do horário: passa para a próxima que tenha grupo aberto
+    next = orderedQueue(queueMode()).find((o) => openFor(o).length) || next;
+  }
+  const accepting = p.groups.filter((jid) => groupAccepts(jid, next.store));
+  const targets = openFor(next);
+  if (accepting.length && !targets.length) return { ok: false, reason: 'Fora do horário dos grupos que recebem essa loja' };
+  if (!targets.length) {
+    removeFromQueue(next.id);
+    emit('offer.failed', `Nenhum grupo aceita ofertas de ${next.store}: "${String(next.title).slice(0, 60)}" saiu da fila`, offerSummary(next), 'warn');
+    return { ok: false, reason: `Nenhum grupo ativo aceita ${next.store}` };
+  }
   inFlight.add(next.id);
   // meli.la oficial (ou link padrão se o gerador falhar) e foto do produto
   const offer = await ensurePhoto(await ensureMeliLink(next));
@@ -148,27 +170,35 @@ async function sendNext({ force = false, id = null }) {
     ? await buildLinkPreview({ text, link: offer.link, title: 'Gabanna Promos', image })
     : null;
   let sent = 0;
-  for (const [i, jid] of p.groups.entries()) {
+  const sentTo = [];
+  const groupTexts = {}; // texto de cada grupo que tem mensagem própria (histórico de como saiu)
+  for (const [i, jid] of targets.entries()) {
     try {
-      await sendOffer(jid, text, image, preview);
+      const groupText = formatForGroup(offer, jid);
+      if (groupText !== text) groupTexts[jid] = groupText;
+      await sendOffer(jid, groupText, image, preview);
       sent++;
+      sentTo.push(jid);
     } catch (err) {
       console.error(`[post] erro no grupo ${jid}:`, err.message);
     }
-    if (i < p.groups.length - 1) {
+    if (i < targets.length - 1) {
       const [min, max] = p.delayBetweenGroupsSeconds;
       await sleep(rand(min, max) * 1000);
     }
   }
+  // Instagram automático: guarda a imagem do post antes de apagar o card
+  const igImage = sent && instagramAuto() ? await stageInstagramImage(image).catch(() => null) : null;
   deleteCard(card);
   lastPost = Date.now();
   draw = Math.random();
   // caiu no meio do envio e nada saiu: a oferta continua na fila (até vencer)
   if (!sent && wa.status !== 'conectado') return { ok: false, reason: 'WhatsApp desconectado' };
-  markPosted(offer, sent > 0 ? 'ok' : 'erro');
-  if (!sent) notifyOwner('post-erro', `❌ Não consegui postar "${offer.title.slice(0, 80)}" em nenhum dos ${p.groups.length} grupo(s). Veja os logs do robô.`, { everyMs: 3600e3 });
+  const posted = markPosted(offer, sent > 0 ? 'ok' : 'erro', { sentTo, text, groupTexts: Object.keys(groupTexts).length ? groupTexts : undefined, sentAt: Date.now() });
+  if (!sent) notifyOwner('post-erro', `❌ Não consegui postar "${offer.title.slice(0, 80)}" em nenhum dos ${targets.length} grupo(s). Veja os logs do robô.`, { everyMs: 3600e3 });
+  else if (igImage) autoPublishInstagram(posted, igImage); // também vai para o Instagram (em segundo plano)
   schedulerState.lastPost = lastPost;
-  console.log(`[post] "${offer.title.slice(0, 50)}" enviado para ${sent}/${p.groups.length} grupos`);
+  console.log(`[post] "${offer.title.slice(0, 50)}" enviado para ${sent}/${targets.length} grupos`);
   return { ok: sent > 0, offer, sent };
 }
 

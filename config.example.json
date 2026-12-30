@@ -3,8 +3,7 @@
   "heartbeatSeconds": 5,
   "panel": {
     "port": 3000,
-    "host": "127.0.0.1",
-    "password": ""
+    "host": "127.0.0.1"
   },
   "posting": {
     "groups": [],
@@ -21,7 +20,8 @@
     ],
     "intervalMaxMinutes": 0,
     "batchSize": 1,
-    "storeShare": {}
+    "storeShare": {},
+    "approval": "off"
   },
   "shopee": {
     "enabled": false,
@@ -71,7 +71,8 @@
     "templates": {
       "Mercado Livre": "",
       "Shopee": "",
-      "Amazon": ""
+      "Amazon": "",
+      "Magalu": ""
     },
     "blocks": {
       "preco_de": true,
@@ -96,13 +97,16 @@
   },
   "alerts": {
     "enabled": true,
-    "to": ""
+    "to": "",
+    "webhookUrl": "",
+    "whatsappDownMinutes": 5
   },
   "couponRules": {
     "mine": {
       "Mercado Livre": "",
       "Shopee": "",
-      "Amazon": ""
+      "Amazon": "",
+      "Magalu": ""
     },
     "replace": [],
     "remove": [],
@@ -121,11 +125,41 @@
       "Amazon": {
         "unknown": "keep",
         "exclusiveWords": []
+      },
+      "Magalu": {
+        "unknown": "keep",
+        "exclusiveWords": []
       }
     }
   },
   "remote": {
     "enabled": false,
     "group": ""
+  },
+  "groupSettings": {},
+  "magalu": {
+    "store": ""
+  },
+  "instagram": {
+    "auto": false,
+    "mode": "feed",
+    "caption": "",
+    "dailyLimit": 20,
+    "onlyApproved": true
+  },
+  "platform": {
+    "name": "Gabanna Promos",
+    "publicUrl": ""
+  },
+  "radar": {
+    "enabled": false,
+    "everyMinutes": 20,
+    "pelando": true,
+    "minTemperature": 0,
+    "stores": ["Mercado Livre", "Shopee", "Amazon", "Magalu"],
+    "keywords": [],
+    "blockWords": [],
+    "maxPerRun": 8,
+    "rss": []
   }
 }

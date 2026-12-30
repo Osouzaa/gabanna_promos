@@ -237,8 +237,9 @@ export async function productPhoto(link, itemId) {
 
 /** Ex.: MLB-1234567890 ou /p/MLB12345 → "MLB1234567890" */
 export function extractItemId(url) {
-  const m = url.match(/MLB-?(\d{6,})/i);
-  return m ? `MLB${m[1]}` : null;
+  // MLB123... (anúncio) ou MLBU123... (página de produto do catálogo novo, /up/MLBU...)
+  const m = url.match(/MLB(U?)-?(\d{6,})/i);
+  return m ? `MLB${m[1].toUpperCase()}${m[2]}` : null;
 }
 
 export async function learnMyParams() {

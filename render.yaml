@@ -1,0 +1,36 @@
+# Blueprint do Render: cria o robô + o banco PostgreSQL de uma vez.
+# No Render: New → Blueprint → escolha este repositório. Depois do deploy, crie o administrador com npm run admin (terminal do serviço).
+#
+# Tudo (configuração, fila, histórico, sessão do WhatsApp, conexões) fica no Postgres:
+# não precisa de disco, e nada se perde em deploy ou reinício.
+services:
+  - type: web
+    name: gabanna-promos
+    runtime: node
+    plan: starter # o gratuito dorme sem acesso e derruba o WhatsApp: precisa ficar ligado 24h
+    region: virginia # a mais perto do Brasil
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: TZ
+        value: America/Sao_Paulo
+      - key: DATABASE_URL
+        fromDatabase:
+          name: gabanna-db
+          property: connectionString
+      - key: SESSION_SECRET # assina o login do painel
+        generateValue: true
+      # Endereço público com domínio próprio (opcional; sem ele usa o .onrender.com):
+      # - key: PUBLIC_URL
+      #   value: https://promos.seudominio.com.br
+
+databases:
+  - name: gabanna-db
+    databaseName: gabanna
+    user: gabanna
+    plan: basic-256mb
+    region: virginia

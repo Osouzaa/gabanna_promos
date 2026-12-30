@@ -24,7 +24,7 @@ export const DEFAULT_TEMPLATE = [
 ].join('\n');
 
 export const TEMPLATE_BLOCKS = ['preco_de', 'desconto', 'parcelas', 'preco_cupom', 'cupom', 'rodape'];
-export const TEMPLATE_STORES = ['Mercado Livre', 'Shopee', 'Amazon'];
+export const TEMPLATE_STORES = ['Mercado Livre', 'Shopee', 'Amazon', 'Magalu'];
 
 /** Nome curto do produto, sem a marcação do WhatsApp, cortado numa palavra inteira. */
 export function shortTitle(name, max = 60) {
@@ -68,4 +68,35 @@ export function formatOffer(o) {
   // limpa também as copiadas que já estavam na fila; texto que você editou não é mexido
   if (o.text && !o.templated) return o.clone && !o.edited ? stripPromo(o.text) : o.text;
   return renderTemplate(templateFor(o.store), templateVars(o), config.message?.blocks);
+}
+
+// ---- Mensagem por grupo ---------------------------------------------------------------------
+// config.groupSettings[jid] = { name, template, header, footer, stores: [], paused, fromHour, toHour }
+export const groupSettings = (jid) => config.groupSettings?.[jid] || {};
+
+/** O grupo recebe ofertas dessa loja? (lista de lojas vazia = todas) */
+export function groupAccepts(jid, store) {
+  const g = groupSettings(jid);
+  if (g.paused) return false;
+  return !g.stores?.length || g.stores.includes(store);
+}
+
+/**
+ * O grupo está dentro do horário dele agora? fromHour/toHour (0 a 24, fuso da plataforma).
+ * Sem horário = sempre. Pode virar a noite: das 20 às 6. Iguais (ex.: 8 e 8) = sempre.
+ */
+export function groupOpen(jid, now = new Date()) {
+  const { fromHour, toHour } = groupSettings(jid);
+  if (!Number.isInteger(fromHour) || !Number.isInteger(toHour) || fromHour === toHour) return true;
+  const h = now.getHours();
+  return fromHour < toHour ? h >= fromHour && h < toHour : h >= fromHour || h < toHour;
+}
+
+/** Texto do post para um grupo: modelo próprio do grupo (se tiver), com cabeçalho e rodapé dele. */
+export function formatForGroup(o, jid) {
+  const g = groupSettings(jid);
+  const own = String(g.template || '').trim();
+  // texto que não segue modelo (vários produtos, editado à mão) continua como está
+  const body = own && (!o.text || o.templated) ? renderTemplate(own, templateVars(o), config.message?.blocks) : formatOffer(o);
+  return [g.header, body, g.footer].map((s) => String(s || '').trim()).filter(Boolean).join('\n\n');
 }

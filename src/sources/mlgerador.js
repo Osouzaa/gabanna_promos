@@ -10,6 +10,7 @@ import path from 'node:path';
 import { DATA_DIR } from '../paths.js';
 import { config } from '../config.js';
 import { extractItemId } from './mercadolivre.js';
+import { kvGet, kvSet, persistFile, restoreFile, isReady } from '../store.js';
 
 const FILE = path.join(DATA_DIR, 'ml-gerador.txt');
 const CACHE_FILE = path.join(DATA_DIR, 'ml-links.json');
@@ -23,7 +24,14 @@ export const gerador = { ok: false, tag: null, error: null, lastAt: null, genera
 let req = null; // { url, headers, tag }
 let lastCall = 0;
 let chain = Promise.resolve(); // um pedido por vez
-const cache = fs.existsSync(CACHE_FILE) ? JSON.parse(fs.readFileSync(CACHE_FILE, 'utf8')) : {};
+const cache = {};
+
+/** Ao ligar: traz do banco o login do gerador e os links já gerados (o disco da hospedagem some a cada deploy). */
+export async function initGerador() {
+  await restoreFile(FILE);
+  const saved = (await kvGet('ml:links')) || (fs.existsSync(CACHE_FILE) ? JSON.parse(fs.readFileSync(CACHE_FILE, 'utf8')) : {});
+  Object.assign(cache, saved);
+}
 
 /** Lê o "Copiar como cURL (bash)". */
 export function parseCurl(text) {
@@ -75,7 +83,8 @@ function load() {
 function saveCache() {
   const cutoff = Date.now() - CACHE_DAYS * 86400e3;
   for (const [k, v] of Object.entries(cache)) if (v.at < cutoff) delete cache[k];
-  fs.writeFileSync(CACHE_FILE, JSON.stringify(cache, null, 2));
+  if (isReady()) kvSet('ml:links', cache);
+  else fs.writeFileSync(CACHE_FILE, JSON.stringify(cache, null, 2));
 }
 
 /** Endereço limpo do produto (sem os parâmetros de outro afiliado). */
@@ -158,6 +167,7 @@ export function saveGeradorCurl(text) {
   if (!p.cookie) throw new Error('O cURL veio sem o cookie de login. Use "Copiar como cURL (bash)", não "cmd".');
   if (!p.tag) throw new Error('Não achei a etiqueta no pedido. Gere um link no portal e copie de novo.');
   fs.writeFileSync(FILE, String(text).trim() + '\n', { mode: 0o600 });
+  persistFile(FILE);
   gerador.fileTime = null; // força reler
   Object.assign(gerador, { error: null, fallbacks: 0 });
   return geradorStatus();

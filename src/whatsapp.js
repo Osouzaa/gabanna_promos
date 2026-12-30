@@ -1,12 +1,14 @@
 // Conexão com o WhatsApp via Baileys (não oficial). Conecta lendo um QR Code no painel.
 // Use um número dedicado ao robô: envio em massa pode levar a bloqueio.
-import makeWASocket, { DisconnectReason, useMultiFileAuthState, fetchLatestWaWebVersion, fetchLatestBaileysVersion, Browsers, prepareWAMessageMedia } from 'baileys';
+import makeWASocket, { DisconnectReason, fetchLatestWaWebVersion, fetchLatestBaileysVersion, Browsers, prepareWAMessageMedia } from 'baileys';
 import fs from 'node:fs';
 import sharp from 'sharp';
 import QRCode from 'qrcode';
 import pino from 'pino';
-import { AUTH_DIR } from './paths.js';
+import { useDbAuthState, wipeDbAuth } from './waauth.js';
+import { emit } from './events.js';
 import { config } from './config.js';
+import { pushAlert } from './alerts.js';
 
 export const wa = { sock: null, status: 'desconectado', qr: null, me: null, lastDisconnect: null, nextRetryAt: null };
 
@@ -29,8 +31,12 @@ export async function notifyOwner(key, text, { everyMs = 6 * 3600e3 } = {}) {
   const last = lastAlert.get(key);
   if (last && everyMs && Date.now() - last < everyMs) return;
   const jid = ownerJid();
-  if (wa.status !== 'conectado' || !jid) return;
+  const viaWhatsApp = wa.status === 'conectado' && !!jid;
+  if (!viaWhatsApp && !config.alerts?.webhookUrl) return;
   lastAlert.set(key, Date.now());
+  // o endereço de aviso (Discord, Telegram...) recebe junto, para o aviso chegar mesmo se o WhatsApp falhar
+  if (config.alerts?.webhookUrl) pushAlert(text).then((r) => !r.ok && console.error('[aviso] endereço de aviso falhou:', r.error));
+  if (!viaWhatsApp) return;
   try {
     await send(jid, { text: `🤖 *Gabanna Promos*\n\n${text}` });
     console.log(`[aviso] ${key}`);
@@ -118,9 +124,9 @@ function retryIn(ms) {
   retryTimer = setTimeout(connectWhatsApp, ms);
 }
 
-function wipeSession() {
+async function wipeSession() {
   try {
-    fs.rmSync(AUTH_DIR, { recursive: true, force: true, maxRetries: 3 });
+    await wipeDbAuth();
   } catch (err) {
     console.error('[wpp] não apagou a sessão antiga:', err.message);
   }
@@ -137,8 +143,7 @@ function handleClose(code, paired) {
   if (code === DisconnectReason.restartRequired) return retryIn(1000);
   if (code === DisconnectReason.loggedOut || code === DisconnectReason.multideviceMismatch) {
     note('O aparelho foi desconectado. Gerando um QR Code novo');
-    wipeSession();
-    return retryIn(2000);
+    return wipeSession().then(() => retryIn(2000));
   }
   if (code === DisconnectReason.forbidden) {
     return note('O WhatsApp recusou este número (possível bloqueio). Confira no celular antes de tentar de novo');
@@ -175,7 +180,7 @@ export async function connectWhatsApp() {
   const mine = generation;
   wa.status = 'conectando';
   try {
-    const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
+    const { state, saveCreds } = await useDbAuthState();
     const version = await waVersion();
     if (mine !== generation) return; // outra tentativa começou enquanto esta preparava
 
@@ -225,14 +230,17 @@ export async function connectWhatsApp() {
         wa.nextRetryAt = null;
         clearFails();
         console.log('[wpp] conectado como', wa.me);
+        emit('whatsapp.connected', `WhatsApp conectado (${String(wa.me).split(':')[0].split('@')[0]})`, { me: wa.me });
         const offMin = disconnectedAt ? Math.round((Date.now() - disconnectedAt) / 60000) : 0;
         disconnectedAt = null;
         if (offMin >= 5) notifyOwner('wpp-volta', `✅ WhatsApp do robô voltou depois de ${offMin} min desconectado. Nesse tempo nada foi postado nem copiado.`, { everyMs: 0 });
       }
       if (connection === 'close') {
+        const wasOpen = wa.status === 'conectado';
         wa.status = 'desconectado';
         wa.qr = null;
         disconnectedAt ??= Date.now();
+        if (wasOpen) emit('whatsapp.disconnected', 'WhatsApp desconectado', { code: lastDisconnect?.error?.output?.statusCode ?? null }, 'warn');
         handleClose(lastDisconnect?.error?.output?.statusCode, !!state.creds.me);
       }
     });
@@ -269,7 +277,7 @@ export function resetWhatsApp() {
       endSocket();
     }
     await sleep(500); // deixa terminar gravações pendentes da sessão antiga
-    wipeSession();
+    await wipeSession();
     disconnectedAt = null;
     clearFails();
     await connectWhatsApp();

@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0806">
+<title>Entrar · Gabanna Promos</title>
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<script>(function(){try{var t=localStorage.getItem("gp-theme")||"auto";if(t==="auto")t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.theme=t;}catch(e){}})()</script>
+<link rel="stylesheet" href="/assets/app.css">
+<style>
+  body { min-height: 100vh; }
+  .split { position: relative; z-index: 1; min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+
+  /* ---- lado esquerdo: prévia da plataforma ---- */
+  .art { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; padding: 44px 48px; border-right: 1px solid var(--line);
+    background: radial-gradient(900px 500px at 15% 0%, rgba(224, 169, 109, .22), transparent 60%), radial-gradient(700px 500px at 100% 100%, rgba(95, 211, 154, .10), transparent 60%), var(--bg-2); }
+  .art-brand { display: flex; align-items: center; gap: 12px; }
+  .art-brand img { width: 40px; height: 40px; border-radius: 12px; box-shadow: 0 0 0 1px var(--line-2); }
+  .art-brand b { font: 700 16px var(--display); }
+  .art h2 { font: 800 clamp(26px, 2.6vw, 36px)/1.12 var(--display); letter-spacing: -.02em; max-width: 440px; margin: 0; }
+  .art h2 em { font-style: normal; color: var(--accent); }
+  .art p.lead { color: var(--muted); max-width: 420px; margin: 12px 0 0; }
+
+  .mock { position: relative; margin: 28px 0 8px; border-radius: 18px; border: 1px solid var(--line-2); background: var(--surface); box-shadow: 0 40px 80px -30px rgba(0, 0, 0, .8), var(--glow); overflow: hidden; display: grid; grid-template-columns: 150px 1fr; max-width: 640px; transform: perspective(1400px) rotateY(-5deg) rotateX(2deg); transform-origin: left center; }
+  .m-side { padding: 14px 10px; border-right: 1px solid var(--line); display: grid; gap: 4px; align-content: start; background: var(--side-bg); }
+  .m-logo { display: flex; align-items: center; gap: 8px; padding: 2px 6px 12px; font: 700 11px var(--display); }
+  .m-logo i { width: 20px; height: 20px; border-radius: 6px; background: var(--accent); }
+  .m-nav { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; font-size: 11px; color: var(--muted); }
+  .m-nav::before { content: ''; width: 12px; height: 12px; border-radius: 4px; background: var(--surface-3); }
+  .m-nav.on { background: var(--accent-soft); color: var(--accent-2); font-weight: 600; }
+  .m-nav.on::before { background: var(--accent); }
+  .m-main { padding: 16px; display: grid; gap: 12px; }
+  .m-top { display: flex; justify-content: space-between; align-items: center; }
+  .m-top b { font: 700 14px var(--display); }
+  .m-live { font: 600 9px var(--mono); letter-spacing: .14em; color: var(--ok); display: flex; align-items: center; gap: 6px; }
+  .m-live i { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .m-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .m-stat { border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; background: var(--surface-2); }
+  .m-stat small { display: block; font-size: 9.5px; color: var(--faint); }
+  .m-stat b { font: 700 18px var(--display); }
+  .m-stat b.ok { color: var(--ok); }
+  .m-chart { height: 74px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); padding: 8px; display: flex; align-items: flex-end; gap: 5px; }
+  .m-chart i { flex: 1; border-radius: 4px 4px 0 0; background: linear-gradient(var(--accent), rgba(224, 169, 109, .25)); }
+  .m-list { display: grid; gap: 6px; }
+  .m-row { display: flex; align-items: center; gap: 9px; border: 1px solid var(--line); border-radius: 10px; padding: 7px 9px; background: var(--surface-2); font-size: 11px; }
+  .m-row .th { width: 26px; height: 26px; border-radius: 7px; background: var(--surface-3); flex-shrink: 0; }
+  .m-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .m-row em { font: 600 9px var(--mono); font-style: normal; padding: 2px 7px; border-radius: 99px; background: var(--ok-soft); color: var(--ok); }
+  .m-row em.w { background: var(--warn-soft); color: var(--warn); }
+  .wa-bubble { position: absolute; right: 14px; bottom: 14px; width: 200px; background: #202c33; color: #e9edef; border-radius: 12px 12px 12px 3px; padding: 9px 11px; font-size: 10.5px; line-height: 1.45; box-shadow: 0 16px 36px -10px rgba(0, 0, 0, .8); }
+  .wa-bubble b { color: #25d366; display: block; font-size: 10px; margin-bottom: 2px; }
+  .art-foot { font: 500 11px var(--mono); letter-spacing: .14em; color: var(--faint); }
+
+  /* ---- lado direito: formulário ---- */
+  .panel { display: grid; place-items: center; padding: 32px 24px; }
+  .box { width: min(400px, 100%); }
+  .box .logo-m { display: none; width: 56px; height: 56px; border-radius: 16px; margin-bottom: 18px; }
+  .box h1 { font: 800 28px/1.15 var(--display); letter-spacing: -.02em; margin: 0; }
+  .box .sub { color: var(--muted); margin: 8px 0 26px; }
+  form { display: grid; gap: 16px; }
+  .field { display: grid; gap: 7px; }
+  .field > span { font-size: 13px; font-weight: 600; }
+  .inp { position: relative; display: flex; align-items: center; }
+  .inp > svg.lead { position: absolute; left: 14px; width: 18px; height: 18px; color: var(--faint); pointer-events: none; }
+  .inp input { width: 100%; height: 46px; padding: 0 44px 0 42px; font-size: 14.5px; border-radius: 12px; }
+  .eye { position: absolute; right: 6px; width: 34px; height: 34px; display: grid; place-items: center; border: 0; background: transparent; color: var(--faint); border-radius: 9px; cursor: pointer; }
+  .eye:hover { color: var(--text); background: var(--surface-2); }
+  .eye svg { width: 19px; height: 19px; }
+  .eye .off { display: none; }
+  .eye.on .off { display: block; }
+  .eye.on .shown { display: none; }
+  .err { display: none; gap: 10px; align-items: center; padding: 11px 13px; border-radius: 12px; border: 1px solid rgba(255, 107, 94, .4); background: var(--bad-soft); color: var(--bad); font-size: 13.5px; font-weight: 500; }
+  .err.show { display: flex; animation: shake .38s ease-in-out; }
+  .err svg { width: 18px; height: 18px; flex-shrink: 0; }
+  form.bad input { border-color: var(--bad); }
+  @keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+  .submit { height: 48px; font-size: 15px; font-weight: 600; border-radius: 12px; }
+  .secure { display: flex; align-items: center; gap: 8px; justify-content: center; margin-top: 22px; font: 500 11px var(--mono); letter-spacing: .12em; color: var(--faint); }
+  .hint { font-size: 12px; color: var(--faint); }
+
+  @media (max-width: 920px) {
+    .split { grid-template-columns: 1fr; }
+    .art { display: none; }
+    .box .logo-m { display: block; }
+  }
+</style>
+</head>
+<body>
+<div class="split">
+  <section class="art" aria-hidden="true">
+    <div class="art-brand"><img src="/logo.png" alt=""><b>Gabanna Promos</b></div>
+    <div>
+      <h2>Suas ofertas postadas <em>sozinhas</em>, com o seu link de afiliado.</h2>
+      <p class="lead">Fila, aprovações, cupons e grupos de WhatsApp num painel só.</p>
+      <div class="mock">
+        <div class="m-side">
+          <div class="m-logo"><i></i>Gabanna</div>
+          <div class="m-nav on">Dashboard</div><div class="m-nav">Fila</div><div class="m-nav">Aprovações</div><div class="m-nav">Cupons</div><div class="m-nav">Radar</div><div class="m-nav">Conexões</div>
+        </div>
+        <div class="m-main">
+          <div class="m-top"><b>Dashboard</b><span class="m-live"><i></i>AO VIVO</span></div>
+          <div class="m-stats">
+            <div class="m-stat"><small>Postadas hoje</small><b>48</b></div>
+            <div class="m-stat"><small>Na fila</small><b>12</b></div>
+            <div class="m-stat"><small>WhatsApp</small><b class="ok">Online</b></div>
+          </div>
+          <div class="m-chart"><i style="height:35%"></i><i style="height:55%"></i><i style="height:42%"></i><i style="height:70%"></i><i style="height:60%"></i><i style="height:88%"></i><i style="height:66%"></i><i style="height:95%"></i><i style="height:72%"></i><i style="height:80%"></i></div>
+          <div class="m-list">
+            <div class="m-row"><div class="th"></div><span>Fone Bluetooth com cancelamento de ruído</span><em>POSTADA</em></div>
+            <div class="m-row"><div class="th"></div><span>Cupom 15% off Mercado Livre</span><em class="w">NA FILA</em></div>
+          </div>
+        </div>
+        <div class="wa-bubble"><b>Gabanna Promos</b>🔥 Fone Bluetooth por R$ 129,90. Aproveite antes que acabe!</div>
+      </div>
+    </div>
+    <div class="art-foot">PLATAFORMA DE OFERTAS E AFILIADOS</div>
+  </section>
+
+  <section class="panel">
+    <div class="box">
+      <img class="logo-m" src="/logo.png" alt="Gabanna Promos">
+      <h1 id="title">Bem-vindo de volta</h1>
+      <p class="sub" id="sub">Entre com o seu e-mail e a sua senha para acessar o painel.</p>
+      <form id="f" novalidate>
+        <label class="field" id="u-row"><span id="u-label">E-mail</span>
+          <div class="inp">
+            <svg class="lead" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg>
+            <input id="user" name="user" type="text" inputmode="email" placeholder="voce@email.com" autocomplete="username" autocapitalize="none" spellcheck="false" autofocus>
+          </div>
+        </label>
+        <label class="field"><span>Senha</span>
+          <div class="inp">
+            <svg class="lead" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+            <input id="pw" name="password" type="password" placeholder="Digite a sua senha" autocomplete="current-password">
+            <button type="button" class="eye" data-eye="pw" aria-label="Mostrar senha" title="Mostrar senha">
+              <svg class="shown" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.5 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7c1.7 0 3.2-.4 4.5-1M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+            </button>
+          </div>
+        </label>
+        <label class="field" id="pw2-row" hidden><span>Repita a senha</span>
+          <div class="inp">
+            <svg class="lead" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+            <input id="pw2" type="password" placeholder="Digite a senha de novo" autocomplete="new-password">
+          </div>
+          <span class="hint">Mínimo de 8 caracteres.</span>
+        </label>
+        <div class="err" id="err" role="alert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg><span id="err-t"></span></div>
+        <button class="btn primary submit" id="go">Entrar</button>
+      </form>
+      <div class="secure"><span class="dot ok"></span>CONEXÃO PROTEGIDA</div>
+    </div>
+  </section>
+</div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const f = $('f');
+  const invite = new URLSearchParams(location.search).get('convite'); // link enviado pelo administrador
+
+  // olhinho: mostra e esconde a senha
+  document.querySelectorAll('[data-eye]').forEach((b) => (b.onclick = () => {
+    const i = $(b.dataset.eye);
+    const show = i.type === 'password';
+    i.type = show ? 'text' : 'password';
+    b.classList.toggle('on', show);
+    b.title = b.ariaLabel = show ? 'Esconder senha' : 'Mostrar senha';
+    i.focus();
+  }));
+
+  function fail(msg) {
+    $('err-t').textContent = msg;
+    $('err').classList.remove('show');
+    void $('err').offsetWidth; // reinicia a animação a cada erro
+    $('err').classList.add('show');
+    f.classList.add('bad');
+  }
+
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = $('go');
+    $('err').classList.remove('show');
+    f.classList.remove('bad');
+    const user = $('user').value.trim();
+    const password = $('pw').value;
+    if (!user) return fail('Digite o seu e-mail');
+    if (!password) return fail('Digite a sua senha');
+    if (invite && password !== $('pw2').value) return fail('As senhas não são iguais');
+    btn.classList.add('busy');
+    try {
+      const res = await fetch(invite ? `/api/invite/${encodeURIComponent(invite)}` : '/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ user, password }) });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error || 'Não deu para entrar');
+      const next = new URLSearchParams(location.search).get('next');
+      location.href = next && next.startsWith('/') && !next.startsWith('//') ? next : '/';
+    } catch (err) {
+      fail(err.message);
+      $('pw').select();
+      btn.classList.remove('busy');
+    }
+  };
+
+  if (invite) {
+    // convite: a pessoa escolhe a própria senha (o e-mail já vem preenchido)
+    fetch(`/api/invite/${encodeURIComponent(invite)}`).then(async (r) => {
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        $('title').textContent = 'Link inválido';
+        $('sub').textContent = j.error || 'Peça um novo link de acesso ao administrador.';
+        f.hidden = true;
+        return;
+      }
+      $('title').textContent = 'Crie a sua senha';
+      $('sub').textContent = 'Seu acesso foi criado pelo administrador. Escolha uma senha só sua para entrar no painel.';
+      $('user').value = j.name;
+      $('user').readOnly = true;
+      $('pw').placeholder = 'Crie uma senha';
+      $('pw').autocomplete = 'new-password';
+      $('pw2-row').hidden = false;
+      $('go').textContent = 'Criar senha e entrar';
+      $('pw').focus();
+    }).catch(() => {});
+  } else {
+    fetch('/api/session').then((r) => r.json()).then((s) => {
+      if (s.authenticated) return (location.href = '/');
+      if (!s.hasAdmin) fail('Nenhum administrador criado ainda. No PowerShell, na pasta do projeto, rode: npm run admin');
+    }).catch(() => {});
+  }
+</script>
+</body>
+</html>

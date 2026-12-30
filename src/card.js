@@ -16,8 +16,8 @@ fs.mkdirSync(CARD_DIR, { recursive: true });
 for (const f of fs.readdirSync(CARD_DIR)) fs.rmSync(path.join(CARD_DIR, f), { force: true });
 
 const FONT = "Inter, 'Segoe UI', 'DejaVu Sans', Arial, sans-serif";
-const STORE_COLOR = { 'Mercado Livre': '#ffe600', Shopee: '#ee4d2d', Amazon: '#ff9900', Shein: '#ffffff' };
-const STORE_INK = { 'Mercado Livre': '#2d3277', Shopee: '#ffffff', Amazon: '#131921', Shein: '#000000' };
+const STORE_COLOR = { 'Mercado Livre': '#ffe600', Shopee: '#ee4d2d', Amazon: '#ff9900', Magalu: '#0086ff', Shein: '#ffffff' };
+const STORE_INK = { 'Mercado Livre': '#2d3277', Shopee: '#ffffff', Amazon: '#131921', Magalu: '#ffffff', Shein: '#000000' };
 
 const xml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]);
 const brl = (n) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });

@@ -1,18 +1,37 @@
-import { config } from './config.js';
+import { config, loadConfig } from './config.js';
+import { initStore, closeStore, pruneOffers, storeInfo } from './store.js';
 import { connectWhatsApp, stopWhatsApp, onMessage, wa } from './whatsapp.js';
 import { startScheduler, stopScheduler } from './scheduler.js';
 import { startServer } from './server.js';
 import { handleMessage, MEDIA_DIR } from './clone.js';
 import { handleRemote } from './remote.js';
 import { learnMyParams } from './sources/mercadolivre.js';
-import { cleanOrphanMedia, save, getQueue } from './db.js';
+import { initGerador } from './sources/mlgerador.js';
+import { cleanOrphanMedia, initDb, getQueue } from './db.js';
+import { initAuth } from './auth.js';
+import { initConnections, refreshMlToken } from './connections.js';
+import { initInstagram, refreshInstagramToken } from './instagram.js';
+import { initWebhooks } from './webhooks.js';
+import { initRadar, stopRadar } from './sources/radar.js';
+import { initAlerts, stopAlerts } from './alerts.js';
+import { initCouponFeed, stopCouponFeed } from './sources/coupon-feed.js';
 import { startHeartbeat, stopHeartbeat } from './heartbeat.js';
 import { startKeepAlive, stopKeepAlive } from './keepalive.js';
 
 process.on('unhandledRejection', (err) => console.error('[erro]', err));
 
-console.log(`[robo] iniciando (fuso ${config.timezone}, agora ${new Date().toLocaleString('pt-BR')})`);
+// 1. banco de dados e tudo o que mora nele
+await initStore();
+await loadConfig();
+console.log(`[robo] iniciando (fuso ${config.timezone}, agora ${new Date().toLocaleString('pt-BR')}, banco ${storeInfo.kind})`);
+await initDb();
+await Promise.all([initAuth(), initGerador(), initConnections(), initInstagram(), initWebhooks()]);
+await initRadar();
+initAlerts();
+await initCouponFeed();
 cleanOrphanMedia(MEDIA_DIR);
+
+// 2. painel e robô
 const server = await startServer();
 await learnMyParams();
 // grupo de controle primeiro (comandos e links seus); o resto segue para a cópia de ofertas
@@ -25,18 +44,33 @@ startScheduler();
 startHeartbeat(() => `WhatsApp ${wa.status} · ${getQueue().length} na fila`);
 startKeepAlive();
 
-// Ctrl+C, pm2 restart, docker stop: termina o post em andamento e grava tudo antes de sair.
+// 3. manutenção: renova logins das lojas e limpa o banco
+const jobs = [
+  setInterval(() => {
+    refreshMlToken();
+    refreshInstagramToken();
+  }, 15 * 60e3),
+  setInterval(() => pruneOffers().catch((err) => console.error('[banco] limpeza:', err.message)), 12 * 3600e3),
+];
+refreshMlToken();
+refreshInstagramToken();
+
+// Ctrl+C, pm2 restart, docker stop, deploy novo: termina o post em andamento e grava tudo antes de sair.
 let stopping = false;
 async function shutdown(signal) {
   if (stopping) return;
   stopping = true;
   console.log(`[robo] ${signal} recebido, desligando...`);
   const force = setTimeout(() => process.exit(1), 150e3);
+  jobs.forEach(clearInterval);
   stopHeartbeat();
   stopKeepAlive();
+  stopRadar();
+  stopAlerts();
+  stopCouponFeed();
   await stopScheduler();
-  save();
   stopWhatsApp();
+  await closeStore();
   server.closeAllConnections();
   await new Promise((r) => server.close(r));
   clearTimeout(force);
