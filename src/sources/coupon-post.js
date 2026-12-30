@@ -9,6 +9,9 @@ import { geradorStatus, generateMeliLink } from './mlgerador.js';
 import { ml } from './mercadolivre.js';
 
 
+/** Para onde vai o seu link num cupom do Mercado Livre que não tem página própria. */
+export const ML_DEALS = 'https://www.mercadolivre.com.br/ofertas';
+
 /** "CODIGO - o que ele dá", um por linha. Aceita só o código também. */
 export function parseCoupons(text) {
   const out = [];
@@ -83,7 +86,7 @@ export async function buildCoupon(input = {}) {
   const { link, warning } =
     typeof input.finalLink === 'string' ? { link: input.finalLink.trim(), warning: null } : await couponLink(input.link, store);
   if (!coupons.length && !link) throw new Error('Coloque pelo menos um cupom ou um link');
-  return { store, title, note, coupons, link, warning, text: couponText({ store, title, coupons, link, note }) };
+  return { store, title, note, coupons, link, warning, text: couponText({ store, title, coupons, link, note, linkLabel: input.linkLabel }) };
 }
 
 /** Cria a oferta da fila a partir do cupom montado. */

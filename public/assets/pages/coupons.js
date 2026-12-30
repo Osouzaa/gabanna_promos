@@ -1,6 +1,6 @@
 // Cupons: monta um post de cupom (com o seu link) e manda para a fila, na hora ou agendado.
 import { api, post, del, html, icon, $, $$, act, toast, confirmBox, formData, ago, storeChip, phone, emptyState } from '../core.js';
-import { refreshOverview } from '../app.js';
+import { refreshOverview, liveReload } from '../app.js';
 
 const STORES = ['Mercado Livre', 'Shopee', 'Amazon', 'Magalu'];
 
@@ -11,7 +11,7 @@ export async function render(view) {
   let store = ''; // filtro de loja da lista
 
   view.innerHTML = html`
-    <div class="topbar"><div><h1>Cupons</h1><div class="sub">Os cupons chegam sozinhos do Pelando. É só escolher o que postar.</div></div>
+    <div class="topbar"><div><h1>Cupons</h1><div class="sub">Os cupons que chegam nos seus grupos e os do Pelando, num lugar só. É só escolher o que postar.</div></div>
       <button class="btn primary" id="refresh">${icon('refresh')} Buscar agora</button></div>
     <div class="card stack" id="auto"></div>
     <div class="card stack" id="list" style="margin-top:16px"><div class="row spread"><div class="seg" id="stores"></div><span class="muted small" id="when"></span></div><div id="feed" class="stack"><div class="skeleton" style="height:120px"></div></div></div>
@@ -51,10 +51,9 @@ export async function render(view) {
       <div id="phone"></div>
       <label class="f">Texto do post (pode editar)<textarea id="text" rows="12" placeholder="Texto que vai sair no grupo">${preview.text}</textarea></label>
       <div class="row">
-        <button class="btn primary" id="now">${icon('send')} Postar agora</button>
-        <button class="btn" id="queue">${icon('plus')} ${f.when ? 'Agendar' : 'Adicionar na fila'}</button>
+        ${f.when ? html`<button class="btn primary" id="queue">${icon('plus')} Agendar</button>` : html`<button class="btn primary" id="now">${icon('send')} Postar agora</button>`}
       </div>
-      <div class="help">Sem data de validade, o cupom sai da fila depois do prazo definido em Configurações.</div>`;
+      <div class="help">Cupom não espera na fila: sai na hora, ou na data que você agendar.</div>`;
     const drawPhone = () => {
       $('#phone', out).innerHTML = phone({ text: $('#text', out).value, image: imageData || formData(form).imageUrl || null, mode: 'photo', link: preview.link });
     };
@@ -77,8 +76,8 @@ export async function render(view) {
         loadSeen();
         refreshOverview();
       });
-    $('#now', out).onclick = (e) => send(e.currentTarget, true);
-    $('#queue', out).onclick = (e) => send(e.currentTarget, false);
+    const btn = $('#now, #queue', out);
+    btn.onclick = () => send(btn, btn.id === 'now');
   }
 
   async function loadSeen() {
@@ -135,17 +134,16 @@ export async function render(view) {
     const list = feed.items.filter((c) => !store || c.store === store);
     $('#stores', view).innerHTML = html`${['', ...STORES].map((s) => html`<button class="${s === store ? 'on' : ''}" data-store="${s}">${s || 'Todas'}</button>`)}`;
     $('#when', view).textContent = feed.lastRun ? `${list.length} cupons · atualizado ${ago(feed.lastRun)}` : 'ainda não buscou';
-    $('#feed', view).innerHTML = html`${feed.error ? html`<div class="alert bad">${icon('alert')}<div>${feed.error}</div></div>` : ''}
+    $('#feed', view).innerHTML = html`${feed.blocked ? html`<div class="alert warn">${icon('info')}<div><b>Pelando fora do ar para este servidor.</b> O site recusa pedidos vindos da hospedagem. Os cupons dos seus grupos continuam chegando; o robô tenta o Pelando de novo a cada 6 horas.</div></div>` : feed.problem ? html`<div class="alert bad">${icon('alert')}<div>${feed.problem}</div></div>` : ''}
       ${list.slice(0, 80).map((c) => html`<div class="row spread" style="padding:10px 0;border-top:1px solid var(--line)">
         <div class="stack" style="gap:4px;flex:1;min-width:220px">
           <div class="row">${storeChip(c.store)} ${c.code ? html`<b class="mono">${c.code}</b>` : html`<span class="badge info">sem código: só link</span>`}
-            <span class="muted small">${c.temperature}°</span>${c.sent ? html`<span class="badge ok">já enviado</span>` : ''}${c.blocked ? html`<span class="badge bad">nas suas regras de bloqueio</span>` : ''}</div>
+            ${c.origin === 'grupo' ? html`<span class="badge">${icon('users')} dos seus grupos</span><span class="muted small">${ago(c.seenAt)}</span>` : html`<span class="muted small">${c.temperature}°</span>`}${c.sent ? html`<span class="badge ok">já enviado</span>` : ''}${c.blocked ? html`<span class="badge bad">nas suas regras de bloqueio</span>` : ''}</div>
           <div class="small">${c.title}</div></div>
-        <div class="row"><a class="btn ghost icon" href="${c.source}" target="_blank" rel="noopener" title="Ver no Pelando">${icon('ext')}</a>
+        <div class="row">${c.source ? html`<a class="btn ghost icon" href="${c.source}" target="_blank" rel="noopener" title="Ver no Pelando">${icon('ext')}</a>` : ''}
           <button class="btn ghost" data-act="edit" data-id="${c.id}">${icon('edit')} Editar</button>
-          <button class="btn" data-act="queue" data-id="${c.id}">${icon('plus')} Na fila</button>
           <button class="btn primary" data-act="now" data-id="${c.id}">${icon('send')} Postar agora</button></div></div>`)}
-      ${list.length ? '' : html`${emptyState('ticket', 'Nenhum cupom ainda', 'Clique em Buscar agora.')}`}`;
+      ${list.length ? '' : html`${emptyState('ticket', 'Nenhum cupom ainda', 'Quando um dos seus grupos mandar um aviso de cupom do Mercado Livre, ele aparece aqui na hora.')}`}`;
     for (const b of $$('[data-store]', view)) b.onclick = () => {
       store = b.dataset.store;
       drawFeed();
@@ -176,8 +174,8 @@ export async function render(view) {
     const c = feed.config;
     const box = $('#auto', view);
     box.innerHTML = html`
-      <div class="row"><label class="switch"><input type="checkbox" name="autoPost" ${c.autoPost ? 'checked' : ''}><span class="tr"></span>Postar cupons sozinho</label>
-        <span class="muted small">usa a fila, o horário e a aprovação que você já configurou</span></div>
+      <div class="row"><label class="switch"><input type="checkbox" name="autoPost" ${c.autoPost ? 'checked' : ''}><span class="tr"></span>Postar sozinho os cupons do Pelando</label>
+        <span class="muted small">os dos seus grupos já saem sozinhos assim que chegam, na frente da fila</span></div>
       <div class="grid g3"><label class="f">Buscar a cada (min)<input name="everyMinutes" type="number" min="10" max="720" value="${c.everyMinutes}" placeholder="Ex.: 30"></label>
         <label class="f">Sozinho, no máximo por busca<input name="maxPerRun" type="number" min="1" max="10" value="${c.maxPerRun}" placeholder="Ex.: 2"></label>
         <label class="f">Só com pelo menos (graus no Pelando)<input name="minTemperature" type="number" min="0" value="${c.minTemperature}" placeholder="Ex.: 100"></label></div>`;
@@ -198,7 +196,8 @@ export async function render(view) {
     act(e.currentTarget, async () => {
       feed = await post('/api/coupon-feed/refresh');
       drawFeed();
-    }, 'Cupons atualizados');
+      if (feed.problem && !feed.blocked) throw new Error(feed.problem);
+    }, () => (feed.blocked ? 'O Pelando recusou o acesso. Os cupons dos seus grupos continuam chegando.' : 'Cupons atualizados'));
 
   drawOut();
   await loadFeed();
@@ -206,4 +205,8 @@ export async function render(view) {
   loadSeen();
   // primeira vez: busca na hora
   if (!feed.lastRun) $('#refresh', view).click();
+  return liveReload(async () => {
+    await loadFeed();
+    loadSeen();
+  }, /^(offer|coupons)/);
 }

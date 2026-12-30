@@ -295,6 +295,8 @@ const SHOPEE_HOURS = 24;
 
 const hasCoupon = (q) => !!q.coupon || !!(q.couponPrice && q.price && q.couponPrice < q.price);
 
+const COUPON_POST_HOURS = 2; // post de cupom que não conseguiu sair (WhatsApp fora, madrugada): não anuncia cupom velho
+
 /**
  * Quando a oferta vence (ms), ou null se não vence. Vale o prazo mais curto entre:
  * com cupom (também as adicionadas à mão): `clone.couponMaxAgeHours`;
@@ -308,6 +310,7 @@ export function expiresAt(q) {
   const limits = [];
   const couponHours = Number(config.clone.couponMaxAgeHours);
   if (couponHours > 0 && hasCoupon(q)) limits.push((Math.max(q.couponAt ?? base, q.scheduledAt ?? 0)) + couponHours * 3600e3);
+  if (q.kind === 'cupom' && !q.manual) limits.push(base + COUPON_POST_HOURS * 3600e3);
   if (!q.manual) limits.push(base + (q.clone ? Number(config.clone.maxAgeHours) || 6 : SHOPEE_HOURS) * 3600e3);
   return limits.length ? Math.min(...limits) : null;
 }
@@ -340,11 +343,13 @@ export const expiredToday = () => db.stats.expiredByDay[today()] || 0;
 
 /**
  * Cupons vistos nas mensagens copiadas. coupon = { code, store, title, link }.
- * Guarda a última oferta em que apareceu e quantas vezes foi visto.
+ * Guarda a última oferta em que apareceu e quantas vezes foi visto. `notice` = quando veio num
+ * aviso de cupom (e não junto de um produto), com o benefício em `title`.
  */
-export function recordCoupon({ code, store, title, link }) {
+export function recordCoupon({ code, store, title, link, notice = null }) {
   const c = db.coupons[code] || { code, store, firstSeen: Date.now(), count: 0 };
   Object.assign(c, { store, title, link, lastSeen: Date.now(), count: c.count + 1 });
+  if (notice) Object.assign(c, { notice, benefit: title });
   db.coupons[code] = c;
   save();
 }

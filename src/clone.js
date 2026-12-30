@@ -1,11 +1,12 @@
 // Lê promoções de grupos "fonte", troca os links pelos seus e coloca na fila de postagem.
 import { downloadMediaMessage, normalizeMessageContent } from 'baileys';
 import { config } from './config.js';
+import { notifyOwner } from './whatsapp.js';
 import { MEDIA_DIR, saveMedia } from './media.js';
-import { enqueue, wasSeenRecently, recordCoupon, addBlocked, isExpired } from './db.js';
+import { enqueue, wasSeenRecently, recordCoupon, addBlocked, isExpired, pendingOffers } from './db.js';
 import { checkFilters, stripPromo } from './filters.js';
 import { applyCouponRules, extractCoupons, parseCouponNotice } from './coupons.js';
-import { couponLink, couponText } from './sources/coupon-post.js';
+import { couponLink, couponText, ML_DEALS } from './sources/coupon-post.js';
 import { pricesFromText } from './card.js';
 import { isMlUrl, toMyMlLink } from './sources/mercadolivre.js';
 import { detectStore, convertOtherStore } from './sources/manual.js';
@@ -263,8 +264,6 @@ export async function processText({ text, jid = '', receivedAt = Date.now() }) {
   return { action: reason ? 'blocked' : 'queue', reason, url: first.sourceUrl, offer, checks, seenCoupons };
 }
 
-const ML_DEALS = 'https://www.mercadolivre.com.br/ofertas';
-
 /**
  * Aviso de cupom do Mercado Livre: o link do grupo abre a vitrine de quem postou (e nela um produto
  * qualquer), então não serve para conferir nem para aproveitar. Sai um post de cupom com os códigos
@@ -290,6 +289,7 @@ async function couponNotice({ text, jid, receivedAt, url }) {
     key,
     kind: 'cupom',
     store,
+    benefits: coupons,
     title: `Cupom ${store}: ${codes.join(', ')}`.slice(0, 120),
     text: couponText({ store, coupons, link, linkLabel: 'Aproveite aqui' }),
     templated: false,
@@ -359,17 +359,20 @@ export async function handleMessage(sock, msg, type = 'notify') {
   }
 
   // anota os cupons como vieram no grupo (para você marcar no painel de quem é cada um)
-  for (const code of seenCoupons) recordCoupon({ code, store: offer.store, title: offer.title, link: offer.link });
+  if (offer.kind === 'cupom') for (const c of offer.benefits) recordCoupon({ code: c.code, store: offer.store, title: c.benefit, link: offer.link, notice: receivedAt });
+  else for (const code of seenCoupons) recordCoupon({ code, store: offer.store, title: offer.title, link: offer.link });
 
   if (action === 'blocked') {
     addBlocked(offer, reason);
     cloneStats.skipped++;
     console.log(`[clone] barrada: ${offer.title.slice(0, 50)} (${reason})`);
+    if (offer.kind === 'cupom') notifyOwner(offer.key, `🎟️ Chegou cupom, mas ele foi barrado: ${reason}.\n\n${offer.title}\n\nPara postar assim mesmo, abra o painel → Cupons.`);
     return;
   }
 
   if (enqueue(offer)) {
     cloneStats.queued++;
+    if (pendingOffers().some((o) => o.key === offer.key) && offer.kind === 'cupom') notifyOwner(offer.key, `🎟️ Chegou cupom e ele está esperando a sua aprovação:\n\n${offer.title}\n\nAbra o painel → Aprovação. Em 2 horas ele vence.`);
     cloneStats.last = { title: offer.title, at: Date.now() };
     console.log(`[clone] na fila: ${offer.title.slice(0, 60)}`);
   } else {

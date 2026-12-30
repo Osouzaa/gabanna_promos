@@ -1,23 +1,26 @@
-// Cupons automáticos: lê as páginas de cupons do Pelando (uma por loja; o robots.txt do site
-// permite). O link vira o seu na hora de enviar; link que não dá para converter fica de fora.
+// Cupons automáticos: junta os avisos de cupom que chegam nos seus grupos com as páginas de cupons
+// do Pelando (uma por loja; o robots.txt do site permite). O link vira o seu na hora de enviar; link que não dá
+// para converter fica de fora.
 import { config, saveConfig } from '../config.js';
 import { kvGet, kvSet } from '../store.js';
-import { enqueue, getQueue, recordCoupon } from '../db.js';
-import { COUPON_STORES, couponKind, cleanCode } from '../coupons.js';
-import { buildCoupon, couponLink, couponOffer } from './coupon-post.js';
+import { enqueue, getQueue, recordCoupon, getCoupons, getBlocked } from '../db.js';
+import { COUPON_STORES, couponKind, cleanCode, parseCouponNotice } from '../coupons.js';
+import { buildCoupon, couponLink, couponOffer, ML_DEALS } from './coupon-post.js';
 import { emit } from '../events.js';
 
 const BASE = 'https://www.pelando.com.br/cupons-de-descontos/';
 const SLUGS = { 'Mercado Livre': 'mercado-livre', Shopee: 'shopee', Amazon: 'amazon', Magalu: 'magalu' };
 export const UA = 'GabannaPromos/1.0'; // o robô se apresenta como robô (o robots.txt permite estas páginas)
-export const BLOCKED = 'O Pelando recusou o acesso deste servidor (403). O site bloqueia pedidos vindos da hospedagem; a configuração está certa. Os grupos copiados e as APIs das lojas não dependem dele.';
+export const BLOCKED = 'O Pelando recusou o acesso deste servidor (403). O site bloqueia pedidos vindos da hospedagem; a sua configuração está certa. O que chega pelos seus grupos não depende dele.';
 const PAUSE_MS = 3000; // entre uma loja e outra
+const BLOCKED_MS = 6 * 3600e3; // recusado pelo site: só tenta de novo sozinho depois disso
+const GROUP_MS = 24 * 3600e3; // aviso de cupom dos grupos fica na lista por um dia
 const REPEAT_MS = 24 * 3600e3; // o mesmo código não sai sozinho duas vezes no dia
 
 export const FEED_DEFAULTS = { enabled: true, everyMinutes: 30, stores: COUPON_STORES, autoPost: false, maxPerRun: 2, minTemperature: 100 };
 export const feedConfig = () => ({ ...FEED_DEFAULTS, ...(config.couponFeed || {}) });
 
-const state = { items: [], lastRun: null, error: null };
+const state = { items: [], lastRun: null, error: null, blocked: false };
 let sent = {}; // id ou loja:código → quando saiu
 let running = null;
 let timer = null;
@@ -28,6 +31,16 @@ export async function initCouponFeed() {
     state.items = saved.items || [];
     state.lastRun = saved.lastRun || null;
     sent = saved.sent || {};
+    state.blocked = !!saved.blocked;
+    if (state.blocked) state.error = BLOCKED;
+  }
+  // avisos de cupom que ficaram em "Barradas" antes de o robô saber lê-los
+  for (const o of getBlocked()) {
+    const at = o.receivedAt || o.blockedAt || 0;
+    if (o.store !== 'Mercado Livre' || Date.now() - at > GROUP_MS) continue;
+    for (const c of parseCouponNotice(o.originalText) || []) {
+      if (!getCoupons().some((x) => x.code === c.code && x.notice)) recordCoupon({ code: c.code, store: o.store, title: c.benefit, link: '', notice: at });
+    }
   }
   schedule();
 }
@@ -36,9 +49,9 @@ function schedule(delay) {
   clearTimeout(timer);
   const c = feedConfig();
   if (!c.enabled) return;
-  const every = c.everyMinutes * 60e3;
+  const every = Math.max(c.everyMinutes * 60e3, state.blocked ? BLOCKED_MS : 0);
   const wait = delay ?? (state.lastRun ? Math.max(20e3, state.lastRun + every - Date.now()) : 20e3);
-  timer = setTimeout(() => refreshCoupons().finally(() => schedule(every)), wait);
+  timer = setTimeout(() => refreshCoupons().finally(() => schedule()), wait);
   timer.unref?.();
 }
 
@@ -114,12 +127,14 @@ async function run() {
   const c = feedConfig();
   const found = [];
   const errors = [];
+  let blocked = false;
   for (const [i, store] of c.stores.entries()) {
     if (i) await new Promise((r) => setTimeout(r, PAUSE_MS));
     try {
       const res = await fetch(BASE + SLUGS[store], { headers: { 'user-agent': UA, 'accept-language': 'pt-BR' }, signal: AbortSignal.timeout(30e3) });
       if (res.status === 403) {
         // o bloqueio é do servidor, não da loja: não insiste nas outras páginas e mantém o que já tinha
+        blocked = true;
         errors.splice(0, errors.length, BLOCKED);
         found.splice(0, found.length, ...state.items);
         break;
@@ -134,9 +149,40 @@ async function run() {
   const before = new Map(state.items.map((x) => [x.id, x.seenAt]));
   state.items = found.map((x) => ({ ...x, seenAt: before.get(x.id) || Date.now() }));
   state.lastRun = Date.now();
+  state.blocked = blocked;
   state.error = errors.join(' · ') || null;
   if (state.error) console.error('[cupons]', state.error);
   if (c.autoPost) await autoQueue(c);
+  persist();
+}
+
+/** Cupons dos avisos que chegaram nos seus grupos no último dia, no mesmo formato dos do Pelando. */
+function groupItems(now = Date.now()) {
+  return getCoupons()
+    .filter((c) => c.notice && now - c.notice < GROUP_MS && COUPON_STORES.includes(c.store))
+    .map((c) => ({
+      id: `grupo-${SLUGS[c.store]}-${c.code}`,
+      store: c.store,
+      code: c.code,
+      title: c.benefit || 'Veja as regras no carrinho',
+      benefit: c.benefit || '',
+      url: c.store === 'Mercado Livre' ? ML_DEALS : '',
+      origin: 'grupo',
+      temperature: null,
+      seenAt: c.notice,
+    }));
+}
+
+/** Tudo o que dá para postar agora, sem repetir código. */
+function allItems() {
+  const fromGroups = groupItems();
+  const codes = new Set(fromGroups.map(codeKey));
+  return [...fromGroups, ...state.items.filter((x) => !x.code || !codes.has(codeKey(x)))];
+}
+
+/** Cupons que já foram para a fila por outro caminho (aviso copiado de um grupo). */
+export function noteSent(store, codes) {
+  for (const code of codes) sent[codeKey({ store, code })] = Date.now();
   persist();
 }
 
@@ -164,13 +210,13 @@ async function autoQueue(c) {
 
 /** Cupom encontrado + o seu link. Se o link não virar seu, sai só o código. */
 export async function draftCoupon(id) {
-  const item = state.items.find((x) => x.id === id);
+  const item = allItems().find((x) => x.id === id);
   if (!item) throw new Error('Esse cupom não está mais na lista');
   const r = item.url ? await couponLink(item.url, item.store).catch((err) => ({ link: '', warning: err.message })) : { link: '', warning: null };
   const link = r.warning ? '' : r.link;
   if (!link && !item.code) throw new Error(r.warning || 'Cupom sem código e sem link');
   const form = { store: item.store, coupons: item.code ? `${item.code} - ${item.benefit}` : '', title: item.code ? '' : item.benefit.slice(0, 100) };
-  const built = await buildCoupon({ ...form, finalLink: link });
+  const built = await buildCoupon({ ...form, finalLink: link, linkLabel: item.origin === 'grupo' ? 'Aproveite aqui' : undefined });
   return { item, form, built, warning: r.warning ? `Não consegui gerar o SEU link: o post vai sem link. ${r.warning.split(' O link vai')[0]}` : null };
 }
 
@@ -188,16 +234,17 @@ export async function queueCoupon(id, { postNow = false, auto = false } = {}) {
 
 function persist() {
   for (const [k, t] of Object.entries(sent)) if (Date.now() - t > 7 * 86400e3) delete sent[k];
-  kvSet('coupons:feed', { items: state.items, lastRun: state.lastRun, sent });
+  kvSet('coupons:feed', { items: state.items, lastRun: state.lastRun, sent, blocked: state.blocked });
 }
 
 export function feedView() {
   return {
     config: feedConfig(),
     lastRun: state.lastRun,
-    error: state.error,
-    items: state.items
+    problem: state.error, // não pode se chamar `error`: o painel trataria a resposta como falha
+    blocked: state.blocked,
+    items: allItems()
       .map((x) => ({ ...x, url: undefined, hasLink: !!x.url, sent: wasSent(x), blocked: blockedByRules(x) }))
-      .sort((a, b) => b.seenAt - a.seenAt || b.temperature - a.temperature),
+      .sort((a, b) => b.seenAt - a.seenAt || (b.temperature || 0) - (a.temperature || 0)),
   };
 }

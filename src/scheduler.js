@@ -12,6 +12,7 @@ import { emit, offerSummary } from './events.js';
 import { autoPublishInstagram, instagramAuto, stageInstagramImage, publicUrl } from './instagram.js';
 import { trackOffer } from './clicks.js';
 import { offerImage, deleteCard } from './card.js';
+import { noteSent } from './sources/coupon-feed.js';
 import { activeSteps, orderBySequence, countPosted, countsInSequence } from './sequence.js';
 
 let lastPost = 0;
@@ -23,6 +24,7 @@ const startedAt = Date.now();
 let clearedOldWaiting = false;
 export const schedulerState = { lastPost: null, lastSearch: null, lastError: null, lastTick: null, lastReason: null };
 
+const COUPON_GAP_MS = 5000; // respiro mínimo entre o último post e um cupom que acabou de chegar
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const rand = (min, max) => min + Math.random() * (max - min);
 
@@ -122,6 +124,12 @@ export function pickNext() {
   return orderedQueue(queueMode()).sort((a, b) => (deficit[b.store] ?? -2) - (deficit[a.store] ?? -2))[0];
 }
 
+/** Grupos de destino que recebem essa loja agora (cada um pode aceitar só algumas lojas, estar pausado ou ter horário). */
+const openFor = (o) => config.posting.groups.filter((jid) => groupAccepts(jid, o.store) && groupOpen(jid));
+
+/** Post de cupom esperando para sair: não respeita fila, intervalo nem limite do dia, porque cupom acaba. */
+export const nextCoupon = () => orderedQueue(queueMode()).find((o) => o.kind === 'cupom' && !o.scheduledAt && !isExpired(o) && openFor(o).length);
+
 /** Posta a próxima da fila, ou a oferta `id` ("postar esta agora"). */
 export async function postNext(opts = {}) {
   if (sending) return { ok: false, reason: 'Já tem um envio em andamento' };
@@ -149,8 +157,6 @@ async function sendNext({ force = false, id = null }) {
   if (chosenExpired) return { ok: false, reason: 'Essa oferta venceu e saiu da fila' };
   let next = id ? getOffer(id) : pickNext();
   if (!next) return { ok: false, reason: id ? 'Essa oferta não está mais na fila' : 'Fila vazia' };
-  // grupos que recebem essa loja agora (cada grupo pode aceitar só algumas lojas, estar pausado ou ter horário)
-  const openFor = (o) => p.groups.filter((jid) => groupAccepts(jid, o.store) && groupOpen(jid));
   if (!id && !openFor(next).length && p.groups.some((jid) => groupAccepts(jid, next.store))) {
     // a da vez só serve a grupos que estão fora do horário: passa para a próxima que tenha grupo aberto
     next = outgoingQueue().find((o) => openFor(o).length) || next;
@@ -207,6 +213,13 @@ async function sendNext({ force = false, id = null }) {
   const posted = markPosted(offer, sent > 0 ? 'ok' : 'erro', { sentTo, text, groupTexts: Object.keys(groupTexts).length ? groupTexts : undefined, sentAt: Date.now() });
   if (!sent) notifyOwner('post-erro', `❌ Não consegui postar "${offer.title.slice(0, 80)}" em nenhum dos ${targets.length} grupo(s). Veja os logs do robô.`, { everyMs: 3600e3 });
   else if (igImage) autoPublishInstagram(posted, igImage); // também vai para o Instagram (em segundo plano)
+  if (sent && offer.kind === 'cupom') {
+    noteSent(offer.store, [offer.coupon, ...(offer.coupons || [])].filter(Boolean));
+    if (offer.clone) {
+      const s = Math.max(1, Math.round((Date.now() - (offer.receivedAt || offer.createdAt)) / 1000));
+      notifyOwner(`cupom:${offer.id}`, `🎟️ Chegou cupom e já postei em ${sent} grupo(s), ${s < 120 ? `${s} segundos` : `${Math.round(s / 60)} minutos`} depois:\n\n${offer.title}`);
+    }
+  }
   if (sent && !id && countsInSequence(next)) countPosted(next.store);
   schedulerState.lastPost = lastPost;
   console.log(`[post] "${offer.title.slice(0, 50)}" enviado para ${sent}/${targets.length} grupos`);
@@ -232,6 +245,7 @@ async function tick() {
       collectShopee().catch((err) => console.error('[shopee]', err.message));
     }
     const due = scheduledOffers().find((o) => o.scheduledAt <= Date.now());
+    const coupon = nextCoupon();
     if (config.posting.paused) {
       schedulerState.lastReason = 'postagem automática pausada (painel ou controle pelo WhatsApp)';
     } else if (due && !sending && Date.now() - lastPost >= 20e3) {
@@ -240,6 +254,9 @@ async function tick() {
       schedulerState.lastReason = r.ok ? null : r.reason;
     } else if (!inWindow()) {
       schedulerState.lastReason = `fora do horário (${config.posting.startHour}h–${config.posting.endHour}h)`;
+    } else if (coupon && wa.status === 'conectado' && !sending && Date.now() - lastPost >= COUPON_GAP_MS) {
+      const r = await postNext({ force: true, id: coupon.id });
+      schedulerState.lastReason = r.ok ? null : r.reason;
     } else if (!sending && Date.now() - lastPost >= intervalMs()) {
       // várias por vez (batchSize): saem em sequência e depois vale o intervalo
       const r = await postNext();
