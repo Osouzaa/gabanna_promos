@@ -13,6 +13,7 @@ const PAGES = [
   { sep: 'Distribuição' },
   { id: 'grupos', label: 'Grupos', icon: 'users', load: () => import('./pages/groups.js') },
   { id: 'mensagens', label: 'Mensagens', icon: 'msg', load: () => import('./pages/messages.js') },
+  { id: 'cliques', label: 'Cliques', icon: 'link', load: () => import('./pages/clicks.js') },
   { id: 'instagram', label: 'Instagram', icon: 'ig', load: () => import('./pages/instagram.js') },
   { sep: 'Integrações' },
   { id: 'conexoes', label: 'Conexões', icon: 'plug', health: true, load: () => import('./pages/connections.js') },

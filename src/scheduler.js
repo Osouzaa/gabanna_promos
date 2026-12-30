@@ -9,7 +9,8 @@ import { collectShopee } from './sources/shopee.js';
 import { wa, sendOffer, buildLinkPreview, notifyOwner } from './whatsapp.js';
 import { formatOffer, formatForGroup, groupAccepts, groupOpen } from './format.js';
 import { emit, offerSummary } from './events.js';
-import { autoPublishInstagram, instagramAuto, stageInstagramImage } from './instagram.js';
+import { autoPublishInstagram, instagramAuto, stageInstagramImage, publicUrl } from './instagram.js';
+import { trackOffer } from './clicks.js';
 import { offerImage, deleteCard } from './card.js';
 
 let lastPost = 0;
@@ -169,6 +170,7 @@ async function sendNext({ force = false, id = null }) {
     // e com o nome do produto a descrição aparece duas vezes
     ? await buildLinkPreview({ text, link: offer.link, title: 'Gabanna Promos', image })
     : null;
+  const linkFor = trackOffer(offer, publicUrl()); // conta os cliques nos grupos escolhidos
   let sent = 0;
   const sentTo = [];
   const groupTexts = {}; // texto de cada grupo que tem mensagem própria (histórico de como saiu)
@@ -176,7 +178,10 @@ async function sendNext({ force = false, id = null }) {
     try {
       const groupText = formatForGroup(offer, jid);
       if (groupText !== text) groupTexts[jid] = groupText;
-      await sendOffer(jid, groupText, image, preview);
+      const link = groupText.includes(offer.link) ? linkFor(jid) : offer.link;
+      // a prévia precisa ter o mesmo link do texto, senão o WhatsApp não a mostra
+      if (link === offer.link) await sendOffer(jid, groupText, image, preview);
+      else await sendOffer(jid, groupText.split(offer.link).join(link), image, preview && { ...preview, 'canonical-url': link, 'matched-text': link });
       sent++;
       sentTo.push(jid);
     } catch (err) {

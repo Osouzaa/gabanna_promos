@@ -14,24 +14,24 @@ export async function render(view) {
       <div class="stack">
         <label class="switch"><input type="checkbox" name="instant" ${p.instant ? 'checked' : ''}><span class="tr"></span>Receber e já enviar (oferta copiada sai assim que chega, na ordem de chegada)</label>
         <div class="grid g3">
-          <label class="f">Espera entre ofertas no modo acima (s)<input name="instantIntervalSeconds" type="number" min="20" value="${p.instantIntervalSeconds}"></label>
-          <label class="f">Intervalo normal (min)<input name="intervalMinutes" type="number" step="0.5" min="0.4" value="${p.intervalMinutes}"></label>
-          <label class="f">Intervalo máximo (min, opcional)<input name="intervalMaxMinutes" type="number" step="0.5" min="0" value="${p.intervalMaxMinutes || ''}"></label>
-          <label class="f">Começa às (h)<input name="startHour" type="number" min="0" max="23" value="${p.startHour}"></label>
-          <label class="f">Para às (h)<input name="endHour" type="number" min="1" max="24" value="${p.endHour}"></label>
-          <label class="f">Limite por dia<input name="maxPerDay" type="number" min="1" max="1000" value="${p.maxPerDay}"></label>
-          <label class="f">Ofertas por vez<input name="batchSize" type="number" min="1" max="10" value="${p.batchSize || 1}"></label>
+          <label class="f">Espera entre ofertas no modo acima (s)<input name="instantIntervalSeconds" type="number" min="20" value="${p.instantIntervalSeconds}" placeholder="Ex.: 60"></label>
+          <label class="f">Intervalo normal (min)<input name="intervalMinutes" type="number" step="0.5" min="0.4" value="${p.intervalMinutes}" placeholder="Ex.: 5"></label>
+          <label class="f">Intervalo máximo (min, opcional)<input name="intervalMaxMinutes" type="number" step="0.5" min="0" value="${p.intervalMaxMinutes || ''}" placeholder="Ex.: 10"></label>
+          <label class="f">Começa às (h)<input name="startHour" type="number" min="0" max="23" value="${p.startHour}" placeholder="Ex.: 8"></label>
+          <label class="f">Para às (h)<input name="endHour" type="number" min="1" max="24" value="${p.endHour}" placeholder="Ex.: 22"></label>
+          <label class="f">Limite por dia<input name="maxPerDay" type="number" min="1" max="1000" value="${p.maxPerDay}" placeholder="Ex.: 100"></label>
+          <label class="f">Ofertas por vez<input name="batchSize" type="number" min="1" max="10" value="${p.batchSize || 1}" placeholder="Ex.: 1"></label>
         </div>
         <div class="help">O robô varia o intervalo um pouco para não parecer robótico. Ofertas agendadas saem na hora marcada, mesmo fora do horário.</div>
       </div></div>
       <div class="card" id="s-exp" style="margin-top:16px"><div class="card-h"><h3>Validade das ofertas na fila</h3><button class="btn" data-save="exp">${icon('check')} Salvar</button></div>
-        <div class="grid g2"><label class="f">Copiadas de grupo vencem em (h)<input name="maxAgeHours" value="${String(st.expiry.maxAgeHours).replace('.', ',')}"></label><label class="f">Com cupom vencem em (h)<input name="couponMaxAgeHours" value="${String(st.expiry.couponMaxAgeHours).replace('.', ',')}"></label></div>
+        <div class="grid g2"><label class="f">Copiadas de grupo vencem em (h)<input name="maxAgeHours" value="${String(st.expiry.maxAgeHours).replace('.', ',')}" placeholder="Ex.: 6"></label><label class="f">Com cupom vencem em (h)<input name="couponMaxAgeHours" value="${String(st.expiry.couponMaxAgeHours).replace('.', ',')}" placeholder="Ex.: 3"></label></div>
         <div class="help" style="margin-top:8px">Oferta vencida sai da fila sem ser anunciada: cupom e promoção relâmpago acabam rápido.</div></div>`,
     filtros: () => html`<div class="card" id="s-flt"><div class="card-h"><h3>Filtros das ofertas automáticas</h3><button class="btn primary" data-save="flt">${icon('check')} Salvar</button></div>
       <div class="stack">
-        <div class="grid g2"><label class="f">Bloquear se tiver (uma por linha)<textarea name="blockWords" style="font-family:var(--font)">${f.blockWords.join('\n')}</textarea></label>
-        <label class="f">Só aceitar se tiver alguma (opcional)<textarea name="requireWords" style="font-family:var(--font)">${f.requireWords.join('\n')}</textarea></label></div>
-        <div class="grid g3"><label class="f">Preço mínimo (R$)<input name="minPrice" value="${f.minPrice || ''}"></label><label class="f">Preço máximo (R$)<input name="maxPrice" value="${f.maxPrice || ''}"></label><label class="f">Desconto mínimo (%)<input name="minDiscount" value="${f.minDiscount || ''}"></label></div>
+        <div class="grid g2"><label class="f">Bloquear se tiver (uma por linha)<textarea name="blockWords" style="font-family:var(--font)" placeholder="Uma por linha. Ex.:&#10;usado&#10;recondicionado">${f.blockWords.join('\n')}</textarea></label>
+        <label class="f">Só aceitar se tiver alguma (opcional)<textarea name="requireWords" style="font-family:var(--font)" placeholder="Uma por linha. Ex.:&#10;frete grátis">${f.requireWords.join('\n')}</textarea></label></div>
+        <div class="grid g3"><label class="f">Preço mínimo (R$)<input name="minPrice" value="${f.minPrice || ''}" placeholder="Ex.: 20"></label><label class="f">Preço máximo (R$)<input name="maxPrice" value="${f.maxPrice || ''}" placeholder="Ex.: 500"></label><label class="f">Desconto mínimo (%)<input name="minDiscount" value="${f.minDiscount || ''}" placeholder="Ex.: 15"></label></div>
         <div class="row"><label class="switch"><input type="checkbox" name="onlyWithCoupon" ${f.onlyWithCoupon ? 'checked' : ''}><span class="tr"></span>Só ofertas com cupom</label>
           <label class="f right" style="min-width:260px">Prioridade fora do modo "já enviar"<select name="priority">${[['recent', 'Mais recente primeiro'], ['discount', 'Maior desconto primeiro'], ['coupon', 'Com cupom primeiro']].map(([k, l]) => html`<option value="${k}" ${f.priority === k ? 'selected' : ''}>${l}</option>`)}</select></label></div>
         <div class="help">Barradas pelos filtros ficam em Fila → Barradas, onde dá para postar mesmo assim. Ofertas que você adiciona não passam pelos filtros.</div>
@@ -39,7 +39,7 @@ export async function render(view) {
     plataforma: () => html`<div class="card" style="margin-bottom:16px"><div class="card-h"><div><h3>Aparência</h3><div class="hint">Vale para este navegador. Automático segue o tema do celular ou do computador.</div></div>
         <div class="seg">${Object.entries(THEMES).map(([k, [l, ic]]) => html`<button class="${getTheme() === k ? 'on' : ''}" data-th="${k}">${icon(ic)} ${l}</button>`)}</div></div></div>
       <div class="card" id="s-plat"><div class="card-h"><h3>Plataforma</h3><button class="btn primary" data-save="plat">${icon('check')} Salvar</button></div>
-        <div class="grid g2"><label class="f">Nome<input name="name" value="${cfg.config.platform?.name || 'Gabanna Promos'}"></label>
+        <div class="grid g2"><label class="f">Nome<input name="name" value="${cfg.config.platform?.name || 'Gabanna Promos'}" placeholder="Ex.: Gabanna Promos"></label>
         <label class="f">Endereço público (https)<input name="publicUrl" value="${cfg.config.platform?.publicUrl || ''}" placeholder="${acc.publicUrl || 'https://promos.seudominio.com.br'}"></label></div>
         <div class="help" style="margin-top:8px">Usado nos webhooks, no login das lojas e nas imagens do Instagram. Em branco = detectado sozinho${acc.publicUrl ? ` (agora: ${acc.publicUrl})` : ''}.</div>
         <div class="grid g2" style="margin-top:14px"><label class="f">Convite do grupo do WhatsApp<input name="groupUrl" value="${cfg.config.platform?.groupUrl || ''}" placeholder="https://chat.whatsapp.com/…"></label>
@@ -48,7 +48,7 @@ export async function render(view) {
       <div class="card" id="s-alr" style="margin-top:16px"><div class="card-h"><div><h3>Avisos para você</h3><div class="hint">O robô avisa quando algo para: WhatsApp caiu, Instagram sem login, fila vazia, banco com erro.</div></div><div class="row" style="gap:8px"><button class="btn" data-act="alert-test" ${al.hasWebhook ? '' : 'disabled'}>${icon('bolt')} Testar</button><button class="btn primary" data-save="alr">${icon('check')} Salvar</button></div></div>
         <label class="switch"><input type="checkbox" name="enabled" ${al.enabled ? 'checked' : ''}><span class="tr"></span>Avisos ligados</label>
         <div class="grid g2" style="margin-top:12px"><label class="f">Seu WhatsApp (opcional)<input name="to" value="${al.to}" placeholder="11 91234-5678" inputmode="tel"></label>
-        <label class="f">Avisar se o WhatsApp ficar fora por (min)<input name="whatsappDownMinutes" type="number" min="1" max="120" value="${al.whatsappDownMinutes}"></label></div>
+        <label class="f">Avisar se o WhatsApp ficar fora por (min)<input name="whatsappDownMinutes" type="number" min="1" max="120" value="${al.whatsappDownMinutes}" placeholder="Ex.: 5"></label></div>
         <label class="f" style="margin-top:12px">Endereço de aviso (Discord, Telegram, Slack ou ntfy)<input name="webhookUrl" value="" placeholder="${al.hasWebhook ? `Salvo (${al.webhookHost}). Cole outro para trocar.` : 'https://discord.com/api/webhooks/…'}" autocomplete="off"></label>
         ${al.hasWebhook ? html`<label class="switch" style="margin-top:8px"><input type="checkbox" name="clearWebhook"><span class="tr"></span>Remover o endereço de aviso salvo</label>` : ''}
         <div class="help" style="margin-top:8px">O WhatsApp só avisa enquanto está conectado. Por isso, para saber que <b>ele caiu</b>, configure também o endereço de aviso: no Discord, crie um webhook no canal (Editar canal → Integrações); no Telegram use <span class="mono">https://api.telegram.org/bot&lt;token&gt;/sendMessage?chat_id=&lt;id&gt;</span>; no ntfy, o endereço do seu tópico.</div></div>
@@ -64,7 +64,7 @@ export async function render(view) {
           <label class="f">Papel<select id="t-role">${Object.entries(acc.roles).map(([k, l]) => html`<option value="${k}" ${k === 'operador' ? 'selected' : ''}>${l}</option>`)}</select></label></div>
         <div class="row" style="margin-top:10px"><button class="btn" data-act="team-add">${icon('plus')} Criar acesso e gerar link</button></div></div>` : ''}
       <div class="card" id="s-pass" style="margin-top:16px"><div class="card-h"><div><h3>Minha senha</h3><div class="hint">Você entrou como <b>${acc.user?.name || ''}</b>. A sua senha é só sua: ninguém, nem o administrador, consegue ver.</div></div></div>
-        <div class="grid g3"><label class="f">Senha atual<input type="password" name="current" autocomplete="current-password"></label><label class="f">Senha nova (8+ caracteres)<input type="password" name="next" autocomplete="new-password"></label><label class="f">Repita<input type="password" name="again" autocomplete="new-password"></label></div>
+        <div class="grid g3"><label class="f">Senha atual<input type="password" name="current" autocomplete="current-password" placeholder="Digite a senha de hoje"></label><label class="f">Senha nova (8+ caracteres)<input type="password" name="next" autocomplete="new-password" placeholder="Crie a senha nova"></label><label class="f">Repita<input type="password" name="again" autocomplete="new-password" placeholder="Digite a senha nova de novo"></label></div>
         <div class="row" style="margin-top:10px"><button class="btn" data-save="pass">${icon('key')} Trocar senha</button></div></div>`,
     avancado: () => html`<div class="card" id="s-bkp"><div class="card-h"><div><h3>Backup e migração</h3><div class="hint">Leve tudo do seu PC para a hospedagem (ou guarde uma cópia): configuração com as chaves, ofertas, histórico e logins das lojas.</div></div></div>
         <div class="row" style="gap:10px;flex-wrap:wrap"><a class="btn" href="/api/backup" download>${icon('down')} Baixar backup</a><label class="btn" style="cursor:pointer">${icon('up')} Restaurar de um arquivo<input type="file" id="bkp-file" accept="application/json,.json" hidden></label><button class="btn" data-act="restart">${icon('refresh')} Reiniciar a plataforma</button></div>

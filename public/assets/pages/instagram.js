@@ -88,7 +88,7 @@ export async function render(view) {
     <div class="grid g2" style="align-items:start">
       <div class="ig-post"><img src="${pick.image || pick.photo || ''}" alt=""><div class="cap" id="cap-pv">${pick.instagramCaption}</div></div>
       <div class="stack">
-        <label class="f">Legenda (vale só para este post)<textarea id="cap" rows="12" maxlength="2200" style="font-family:var(--font)">${pick.instagramCaption}</textarea></label>
+        <label class="f">Legenda (vale só para este post)<textarea id="cap" rows="12" maxlength="2200" style="font-family:var(--font)" placeholder="Escreva a legenda do post">${pick.instagramCaption}</textarea></label>
         <div class="help" id="cap-n">${pick.instagramCaption.length}/2200 · story não leva legenda</div>
         <button class="btn primary" id="publish">${icon('send')} Publicar agora</button>
         <div class="help">A imagem é a mesma do WhatsApp (card ou foto), em 1080×1080. Fica registrada em “Publicados pela plataforma”.</div>

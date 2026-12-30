@@ -10,6 +10,7 @@ import { emit } from '../events.js';
 const BASE = 'https://www.pelando.com.br/cupons-de-descontos/';
 const SLUGS = { 'Mercado Livre': 'mercado-livre', Shopee: 'shopee', Amazon: 'amazon', Magalu: 'magalu' };
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36';
+export const BLOCKED = 'O Pelando recusou o acesso deste servidor (403). O site bloqueia pedidos vindos da hospedagem; a configuração está certa. Os grupos copiados e as APIs das lojas não dependem dele.';
 const PAUSE_MS = 3000; // entre uma loja e outra
 const REPEAT_MS = 24 * 3600e3; // o mesmo código não sai sozinho duas vezes no dia
 
@@ -117,6 +118,12 @@ async function run() {
     if (i) await new Promise((r) => setTimeout(r, PAUSE_MS));
     try {
       const res = await fetch(BASE + SLUGS[store], { headers: { 'user-agent': UA, 'accept-language': 'pt-BR' }, signal: AbortSignal.timeout(30e3) });
+      if (res.status === 403) {
+        // o bloqueio é do servidor, não da loja: não insiste nas outras páginas e mantém o que já tinha
+        errors.splice(0, errors.length, BLOCKED);
+        found.splice(0, found.length, ...state.items);
+        break;
+      }
       if (!res.ok) throw new Error(`Pelando respondeu ${res.status}`);
       found.push(...parseCouponPage(await res.text(), store));
     } catch (err) {

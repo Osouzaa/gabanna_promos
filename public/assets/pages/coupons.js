@@ -49,7 +49,7 @@ export async function render(view) {
     out.innerHTML = html`
       ${preview.warning ? html`<div class="alert bad">${icon('alert')}<div>${preview.warning}</div></div>` : ''}
       <div id="phone"></div>
-      <label class="f">Texto do post (pode editar)<textarea id="text" rows="12">${preview.text}</textarea></label>
+      <label class="f">Texto do post (pode editar)<textarea id="text" rows="12" placeholder="Texto que vai sair no grupo">${preview.text}</textarea></label>
       <div class="row">
         <button class="btn primary" id="now">${icon('send')} Postar agora</button>
         <button class="btn" id="queue">${icon('plus')} ${f.when ? 'Agendar' : 'Adicionar na fila'}</button>
@@ -178,9 +178,9 @@ export async function render(view) {
     box.innerHTML = html`
       <div class="row"><label class="switch"><input type="checkbox" name="autoPost" ${c.autoPost ? 'checked' : ''}><span class="tr"></span>Postar cupons sozinho</label>
         <span class="muted small">usa a fila, o horário e a aprovação que você já configurou</span></div>
-      <div class="grid g3"><label class="f">Buscar a cada (min)<input name="everyMinutes" type="number" min="10" max="720" value="${c.everyMinutes}"></label>
-        <label class="f">Sozinho, no máximo por busca<input name="maxPerRun" type="number" min="1" max="10" value="${c.maxPerRun}"></label>
-        <label class="f">Só com pelo menos (graus no Pelando)<input name="minTemperature" type="number" min="0" value="${c.minTemperature}"></label></div>`;
+      <div class="grid g3"><label class="f">Buscar a cada (min)<input name="everyMinutes" type="number" min="10" max="720" value="${c.everyMinutes}" placeholder="Ex.: 30"></label>
+        <label class="f">Sozinho, no máximo por busca<input name="maxPerRun" type="number" min="1" max="10" value="${c.maxPerRun}" placeholder="Ex.: 2"></label>
+        <label class="f">Só com pelo menos (graus no Pelando)<input name="minTemperature" type="number" min="0" value="${c.minTemperature}" placeholder="Ex.: 100"></label></div>`;
     for (const el of $$('input', box)) el.onchange = () =>
       act(null, async () => {
         feed = await post('/api/coupon-feed/config', formData(box));

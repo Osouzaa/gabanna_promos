@@ -21,6 +21,7 @@ import { saveGeradorCurl, geradorStatus } from './sources/mlgerador.js';
 import { learnMyParams } from './sources/mercadolivre.js';
 import { toMagaluLink } from './sources/manual.js';
 import { siteLink } from './site.js';
+import { clickRoute, clicksReport, trackedGroups } from './clicks.js';
 import { radarView, runRadar, saveRadarConfig, pelandoRecent } from './sources/radar.js';
 import {
   connectionsView, newState, consumeState, setMlApp, mlAuthUrl, mlCallback, disconnectMl, setMagalu,
@@ -60,6 +61,7 @@ const redirectUri = (req, provider) => `${publicUrl() || requestOrigin(req)}/oau
 
 /** Rotas abertas (sem login): webhooks de entrada e imagens públicas para o Instagram. */
 export function publicRoutes(app) {
+  app.get('/r/:code', clickRoute); // clique num link de oferta: conta e manda para a loja
   app.get('/p/:name', (req, res) => {
     if (!/^[a-f0-9]{32}\.jpg$/.test(req.params.name)) return res.status(404).end();
     res.sendFile(path.join(PUBLIC_DIR, req.params.name), (err) => err && !res.headersSent && res.status(404).end());
@@ -264,6 +266,22 @@ export function platformRoutes(app) {
     const pageSize = Math.min(Math.max(Number(q.pageSize) || 24, 1), 100);
     const r = await searchOffers({ q: String(q.q || '').slice(0, 80), status: String(q.status || ''), store: String(q.store || ''), origin: String(q.origin || ''), page, pageSize });
     res.json({ ...r, page, pages: Math.max(1, Math.ceil(r.total / pageSize)), facets: await offerFacets(), items: r.items.map((o) => ({ ...o, thumb: thumb(o), origin: originOf(o) })) });
+  });
+
+  // ---- Cliques nos links das ofertas ----
+  api.get('/clicks', async (req, res) => {
+    await cachedGroups();
+    const r = clicksReport(Math.min(Math.max(Number(req.query.days) || 7, 1), 90));
+    for (const [jid, g] of Object.entries(r.groups)) g.name = groupName(jid);
+    const on = trackedGroups();
+    const base = publicUrl() || requestOrigin(req);
+    res.json({ ...r, https: /^https:/.test(publicUrl() || ''), example: `${base}/r/…`, settings: config.posting.groups.map((jid) => ({ jid, name: groupName(jid), on: on.includes(jid) })) });
+  });
+  api.post('/clicks/settings', (req, res) => {
+    const want = Array.isArray(req.body?.groups) ? req.body.groups.map(String) : [];
+    config.clicks = { ...(config.clicks || {}), groups: config.posting.groups.filter((jid) => want.includes(jid)) };
+    saveConfig();
+    res.json({ ok: true, groups: config.clicks.groups });
   });
 
   // ---- Prévia do WhatsApp ------------------------------------------------------------------------

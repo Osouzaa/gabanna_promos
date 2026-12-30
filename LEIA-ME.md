@@ -37,6 +37,7 @@ Abra o painel no navegador. Tudo se configura por lá, sem editar arquivo:
 | **Mensagens** | Modelo do post por loja, rodapé, imagem (card ou foto) e prévia no celular |
 | **Instagram** | O que foi publicado (com a legenda usada e o link), posts do perfil com curtidas, nova publicação e o diagnóstico da conexão com a Meta |
 | **Conexões** | WhatsApp (QR), Mercado Livre, Shopee, Amazon, Magalu e Instagram |
+| **Cliques** | Quantas vezes abriram os links das ofertas, por loja, grupo e produto. Fica desligado até você escolher os grupos |
 | **Webhooks** | Receber ofertas de outros sistemas e avisar outros sistemas do que acontece |
 | **Configurações** | Postagem, filtros, aparência (tema claro, escuro ou automático), senha, banco de dados e o JSON completo |
 

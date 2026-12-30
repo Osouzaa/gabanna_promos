@@ -67,7 +67,7 @@ export async function render(view) {
   const draw = () => {
     view.innerHTML = html`
       <div class="topbar">
-        <div><h1>Webhooks</h1><div class="sub">Ligue a plataforma a qualquer sistema: n8n, Make, Zapier, bots, planilhas, seu site.</div></div>
+        <div><h1>Webhooks</h1><div class="sub">Opcional: um endereço para o robô trocar informações com outros programas. Para copiar ofertas dos grupos e postar, você não precisa disto.</div></div>
         <div class="actions">${tab === 'in' ? html`<button class="btn primary" id="new-in">${icon('plus')} Novo endpoint de entrada</button>` : html`<button class="btn primary" id="new-out">${icon('plus')} Novo webhook de saída</button>`}</div>
       </div>
       <div class="tabs-line">
@@ -91,7 +91,7 @@ export async function render(view) {
               <button class="btn sm ghost" data-act="rotate">${icon('refresh')} Gerar URL nova</button>
               <button class="btn sm bad right" data-act="delete">${icon('trash')} Apagar</button></div>
           </div></div>`)}</div>`
-      : emptyState('plug', 'Nenhum endpoint de entrada', 'Crie um para receber ofertas de outro sistema (link ou texto de promoção) direto na sua fila.');
+      : emptyState('plug', 'Nenhum endpoint de entrada', 'Use se outro programa for mandar ofertas para o robô. Exemplo: um bot do Telegram envia o link e a oferta entra na sua fila.');
 
   const outgoing = () =>
     d.outgoing.length
@@ -107,7 +107,7 @@ export async function render(view) {
             <div><div class="eyebrow" style="margin-bottom:8px">Últimas entregas</div>
               ${h.deliveries.length ? html`<table class="table"><tbody>${h.deliveries.slice(0, 6).map((x) => html`<tr><td class="mono small">${x.type}</td><td>${x.error ? html`<span class="badge bad">${x.status || 'erro'}</span>` : html`<span class="badge ok">${x.status}</span>`}</td><td class="faint small">${x.ms} ms${x.attempt > 1 ? ` · tentativa ${x.attempt}` : ''}</td><td class="faint small">${ago(x.at)}</td></tr>`)}</tbody></table>` : html`<div class="faint small">Nenhuma ainda. Clique em Testar agora.</div>`}</div>
           </div></div>`)}</div>`
-      : emptyState('send', 'Nenhum webhook de saída', 'Avise outro sistema quando uma oferta for postada, aprovada, quando o WhatsApp cair e mais.');
+      : emptyState('send', 'Nenhum webhook de saída', 'Use se outro programa precisar saber o que o robô fez. Exemplo: anotar numa planilha cada oferta postada.');
 
   const docs = () => html`<div class="grid g2" style="align-items:start">
     <div class="card stack"><h3>Entrada: mandar uma oferta</h3>

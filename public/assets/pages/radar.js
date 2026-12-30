@@ -50,13 +50,13 @@ export async function render(view) {
             <div class="stack">
               <label class="switch"><input type="checkbox" name="enabled" ${c.enabled ? 'checked' : ''}><span class="tr"></span>Buscar sozinho</label>
               <div class="grid g2">
-                <label class="f">A cada (min)<input name="everyMinutes" type="number" min="5" max="720" value="${c.everyMinutes}"></label>
-                <label class="f">Máximo por busca<input name="maxPerRun" type="number" min="1" max="30" value="${c.maxPerRun}"></label>
+                <label class="f">A cada (min)<input name="everyMinutes" type="number" min="5" max="720" value="${c.everyMinutes}" placeholder="Ex.: 20"></label>
+                <label class="f">Máximo por busca<input name="maxPerRun" type="number" min="1" max="30" value="${c.maxPerRun}" placeholder="Ex.: 8"></label>
               </div>
               <div><div class="eyebrow" style="margin-bottom:6px">Lojas</div>
                 <div class="chips">${STORES.map((st) => html`<label class="chip ${c.stores.includes(st) ? 'on' : ''}"><input type="checkbox" hidden data-store="${st}" ${c.stores.includes(st) ? 'checked' : ''}>${st}</label>`)}</div></div>
-              <label class="f">Só com estas palavras (uma por linha, opcional)<textarea name="keywords" rows="3" style="font-family:var(--font)">${c.keywords.join('\n')}</textarea></label>
-              <label class="f">Nunca com estas palavras<textarea name="blockWords" rows="3" style="font-family:var(--font)">${c.blockWords.join('\n')}</textarea></label>
+              <label class="f">Só com estas palavras (uma por linha, opcional)<textarea name="keywords" rows="3" style="font-family:var(--font)" placeholder="Uma por linha. Ex.:&#10;air fryer&#10;tênis">${c.keywords.join('\n')}</textarea></label>
+              <label class="f">Nunca com estas palavras<textarea name="blockWords" rows="3" style="font-family:var(--font)" placeholder="Uma por linha. Ex.:&#10;usado&#10;recondicionado">${c.blockWords.join('\n')}</textarea></label>
               <div class="help">As ofertas passam pelos seus filtros, regras de cupom e pela aprovação, como as copiadas dos grupos. Link que não vira seu é descartado.</div>
             </div>
           </div>
@@ -65,7 +65,7 @@ export async function render(view) {
             <div class="card-h"><h3>Fontes</h3></div>
             <div class="stack">
               <label class="switch"><input type="checkbox" id="pelando" ${c.pelando ? 'checked' : ''}><span class="tr"></span><span><b>Pelando</b> <span class="muted small">pelando.com.br · ofertas recentes</span></span></label>
-              <label class="f">Temperatura mínima no Pelando (votos da comunidade)<input id="minTemperature" type="number" min="0" value="${c.minTemperature}"></label>
+              <label class="f">Temperatura mínima no Pelando (votos da comunidade)<input id="minTemperature" type="number" min="0" value="${c.minTemperature}" placeholder="Ex.: 100"></label>
               <div class="eyebrow" style="margin-top:4px">Feeds RSS</div>
               <div id="rss" class="stack">${c.rss.map((f, i) => rssRow(f, i))}</div>
               <button class="btn sm" id="add-rss">${icon('plus')} Adicionar feed</button>

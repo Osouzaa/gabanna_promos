@@ -12,6 +12,7 @@ import { initAuth, firstAdminInvite } from './auth.js';
 import { initConnections, refreshMlToken } from './connections.js';
 import { initInstagram, refreshInstagramToken, publicUrl } from './instagram.js';
 import { initWebhooks } from './webhooks.js';
+import { initClicks, pruneClicks } from './clicks.js';
 import { initRadar, stopRadar } from './sources/radar.js';
 import { initAlerts, stopAlerts } from './alerts.js';
 import { initCouponFeed, stopCouponFeed } from './sources/coupon-feed.js';
@@ -25,7 +26,7 @@ await initStore();
 await loadConfig();
 console.log(`[robo] iniciando (fuso ${config.timezone}, agora ${new Date().toLocaleString('pt-BR')}, banco ${storeInfo.kind})`);
 await initDb();
-await Promise.all([initAuth(), initGerador(), initConnections(), initInstagram(), initWebhooks()]);
+await Promise.all([initAuth(), initGerador(), initConnections(), initInstagram(), initWebhooks(), initClicks()]);
 await initRadar();
 initAlerts();
 await initCouponFeed();
@@ -56,6 +57,7 @@ const jobs = [
     refreshMlToken();
     refreshInstagramToken();
   }, 15 * 60e3),
+  setInterval(pruneClicks, 6 * 3600e3),
   setInterval(() => cleanOrphanMedia(MEDIA_DIR).catch((err) => console.error('[foto] faxina:', err.message)), 3600e3),
   setInterval(() => pruneOffers().catch((err) => console.error('[banco] limpeza:', err.message)), 12 * 3600e3),
 ];

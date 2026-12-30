@@ -100,7 +100,7 @@ test('todas as consultas do painel respondem JSON sem erro', async () => {
     '/api/overview', '/api/status', '/api/queue', '/api/blocked', '/api/history', '/api/report', '/api/products', '/api/approvals', '/api/groups',
     '/api/group-settings', '/api/stores', '/api/filters', '/api/template', '/api/coupons', '/api/coupon-rules', '/api/senders', '/api/remote',
     '/api/connections', '/api/webhooks', '/api/radar', '/api/instagram', '/api/events', '/api/account', '/api/config', '/api/settings/alerts',
-    '/api/settings/message', '/api/users', '/api/session', '/api/meta',
+    '/api/settings/message', '/api/users', '/api/session', '/api/meta', '/api/clicks',
   ];
   const falhas = [];
   for (const r of routes) {

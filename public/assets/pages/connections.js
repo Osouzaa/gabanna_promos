@@ -81,15 +81,15 @@ export async function render(view) {
     return html`<div class="card conn" id="c-sh">
       ${head(logo('#ee4d2d', '#fff', 'S'), 'Shopee', 'API de afiliados: links curtos e busca automática de ofertas', s.health)}
       <div class="help">Pegue o App ID e o Secret em <a href="https://affiliate.shopee.com.br/open_api" target="_blank" rel="noopener">affiliate.shopee.com.br → Open API</a>.</div>
-      <div class="grid g2"><label class="f">App ID<input name="appId" value="${s.appId}" inputmode="numeric"></label><label class="f">Secret<input name="secret" type="password" placeholder="${s.hasSecret ? '•••••••• (salvo)' : 'cole aqui'}"></label></div>
+      <div class="grid g2"><label class="f">App ID<input name="appId" value="${s.appId}" inputmode="numeric" placeholder="Ex.: 18123456789"></label><label class="f">Secret<input name="secret" type="password" placeholder="${s.hasSecret ? '•••••••• (salvo)' : 'cole aqui'}"></label></div>
       <label class="switch"><input type="checkbox" name="enabled" ${s.searching ? 'checked' : ''}><span class="tr"></span>Buscar ofertas sozinho pelas palavras abaixo</label>
-      <label class="f">Palavras de busca (uma por linha)<textarea name="keywords" style="min-height:80px;font-family:var(--font)">${s.keywords.join('\n')}</textarea></label>
+      <label class="f">Palavras de busca (uma por linha)<textarea name="keywords" style="min-height:80px;font-family:var(--font)" placeholder="Uma por linha. Ex.:&#10;fone bluetooth&#10;air fryer">${s.keywords.join('\n')}</textarea></label>
       <details><summary class="small muted" style="cursor:pointer">Filtros da busca</summary><div class="grid g3" style="margin-top:10px">
-        <label class="f">Desconto mín. (%)<input name="minDiscount" value="${stores.shopee.minDiscount}"></label>
-        <label class="f">Comissão mín. (%)<input name="minCommissionPct" value="${stores.shopee.minCommissionPct}"></label>
-        <label class="f">Vendas mín.<input name="minSales" value="${stores.shopee.minSales}"></label>
-        <label class="f">Nota mín.<input name="minRating" value="${stores.shopee.minRating}"></label>
-        <label class="f">Buscar a cada (min)<input name="searchEveryMinutes" value="${stores.shopee.searchEveryMinutes}"></label></div></details>
+        <label class="f">Desconto mín. (%)<input name="minDiscount" value="${stores.shopee.minDiscount}" placeholder="Ex.: 20"></label>
+        <label class="f">Comissão mín. (%)<input name="minCommissionPct" value="${stores.shopee.minCommissionPct}" placeholder="Ex.: 5"></label>
+        <label class="f">Vendas mín.<input name="minSales" value="${stores.shopee.minSales}" placeholder="Ex.: 50"></label>
+        <label class="f">Nota mín.<input name="minRating" value="${stores.shopee.minRating}" placeholder="Ex.: 4,5"></label>
+        <label class="f">Buscar a cada (min)<input name="searchEveryMinutes" value="${stores.shopee.searchEveryMinutes}" placeholder="Ex.: 60"></label></div></details>
       ${stores.shopee.test ? html`<div class="alert ${stores.shopee.test.ok ? 'info' : 'bad'}">${icon(stores.shopee.test.ok ? 'check' : 'alert')}<div>${stores.shopee.test.ok ? `Credenciais testadas ${ago(stores.shopee.test.at)}: funcionando.` : `Teste falhou: ${stores.shopee.test.error}`}</div></div>` : ''}
       <div class="row"><button class="btn primary" data-sh="save">${icon('check')} Salvar e testar</button></div>
     </div>`;
@@ -118,7 +118,7 @@ export async function render(view) {
         ? html`<div class="row"><span class="badge ok">${icon('check')} @${i.username}</span><span class="faint small">token vale até ${dateTime(i.expiresAt)} (renova sozinho)</span><button class="btn sm ghost right" data-ig="logout">Desconectar</button></div>
           <div class="grid g2">
             <label class="switch"><input type="checkbox" name="auto" ${i.auto ? 'checked' : ''}><span class="tr"></span>Publicar sozinho cada oferta postada no WhatsApp</label>
-            <label class="f" style="max-width:260px">Limite de posts automáticos em 24 h<input name="dailyLimit" type="number" min="0" max="100" value="${i.dailyLimit ?? 20}"><span class="help">0 = sem limite. Passou disso, a oferta sai só no WhatsApp.</span></label>
+            <label class="f" style="max-width:260px">Limite de posts automáticos em 24 h<input name="dailyLimit" type="number" min="0" max="100" value="${i.dailyLimit ?? 20}" placeholder="Ex.: 20"><span class="help">0 = sem limite. Passou disso, a oferta sai só no WhatsApp.</span></label>
             <div class="seg">${[['feed', 'Feed'], ['story', 'Stories']].map(([id, l]) => html`<label style="display:contents"><input type="radio" name="mode" value="${id}" ${i.mode === id ? 'checked' : ''} hidden><button type="button" class="${i.mode === id ? 'on' : ''}" data-mode="${id}">${l}</button></label>`)}</div>
           </div>
           <label class="f">Legenda (feed)<textarea name="caption" style="min-height:130px" placeholder="${i.defaultCaption}">${i.caption}</textarea></label>

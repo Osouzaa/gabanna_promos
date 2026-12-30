@@ -315,7 +315,7 @@ export function acceptInvite(req, res) {
 // só o administrador vê ou mexe (têm chaves e links secretos)
 const ADMIN_ONLY = /^\/api\/(backup|users|system|webhooks)(\/|$)/;
 // o operador pode consultar, mas não alterar
-const OPERATOR_NO_WRITE = /^\/api\/(config|connections|account|stores|ml-link|ml-gerador|whatsapp|remote|alerts|settings\/(platform|alerts)|radar\/settings)(\/|$)/;
+const OPERATOR_NO_WRITE = /^\/api\/(config|connections|account|stores|ml-link|ml-gerador|whatsapp|remote|alerts|clicks|settings\/(platform|alerts)|radar\/settings)(\/|$)/;
 const SELF = /^\/api\/(logout|account\/password)$/;
 
 export function authorize(req, res, next) {

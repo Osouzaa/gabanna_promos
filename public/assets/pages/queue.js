@@ -13,8 +13,8 @@ export function openAddOffer(onDone) {
           <label class="f">Link do produto (Mercado Livre, Shopee, Amazon, Magalu ou outra loja)
             <div class="row" style="flex-wrap:nowrap"><input name="link" placeholder="https://..." autocomplete="off"><button class="btn" id="fetch" type="button">${icon('search')} Buscar dados</button></div></label>
           <div class="help">O link vira o seu link de afiliado automaticamente. Os campos abaixo são preenchidos pela página do produto; o que você digitar vale mais.</div>
-          <label class="f">Título<input name="title" maxlength="160"></label>
-          <div class="grid g3"><label class="f">Preço<input name="price" inputmode="decimal" placeholder="99,90"></label><label class="f">Preço antigo<input name="oldPrice" inputmode="decimal"></label><label class="f">Cupom<input name="coupon" style="text-transform:uppercase"></label></div>
+          <label class="f">Título<input name="title" maxlength="160" placeholder="Ex.: Fone Bluetooth com cancelamento de ruído"></label>
+          <div class="grid g3"><label class="f">Preço<input name="price" inputmode="decimal" placeholder="99,90"></label><label class="f">Preço antigo<input name="oldPrice" inputmode="decimal" placeholder="Ex.: 199,90"></label><label class="f">Cupom<input name="coupon" style="text-transform:uppercase" placeholder="Ex.: PROMO10"></label></div>
           <label class="f">Foto (endereço) ou envie um arquivo<div class="row" style="flex-wrap:nowrap"><input name="imageUrl" placeholder="https://..."><label class="btn" style="flex-shrink:0">${icon('image')} Arquivo<input type="file" accept="image/*" id="file" hidden></label></div></label>
           <label class="f">Agendar (opcional)<input type="datetime-local" name="when"></label>
           <div class="help">Agendada sai na hora marcada, mesmo fora do horário de postagem. Sem data, entra na fila agora.</div>
@@ -81,11 +81,11 @@ function openEdit(o, onDone) {
     title: 'Editar oferta',
     wide: true,
     body: html`<div class="grid g2" style="align-items:start"><div class="stack">
-      <label class="f">Título<input name="title" value="${o.title}" maxlength="160"></label>
-      <div class="grid g3"><label class="f">Preço<input name="price" value="${o.price ?? ''}"></label><label class="f">Preço antigo<input name="oldPrice" value="${o.oldPrice ?? ''}"></label><label class="f">Cupom<input name="coupon" value="${o.coupon || ''}"></label></div>
-      <label class="f">Foto (endereço)<input name="imageUrl" value="${o.imageUrl || ''}"></label>
+      <label class="f">Título<input name="title" value="${o.title}" maxlength="160" placeholder="Ex.: Fone Bluetooth com cancelamento de ruído"></label>
+      <div class="grid g3"><label class="f">Preço<input name="price" value="${o.price ?? ''}" placeholder="Ex.: 129,90"></label><label class="f">Preço antigo<input name="oldPrice" value="${o.oldPrice ?? ''}" placeholder="Ex.: 199,90"></label><label class="f">Cupom<input name="coupon" value="${o.coupon || ''}" placeholder="Ex.: PROMO10"></label></div>
+      <label class="f">Foto (endereço)<input name="imageUrl" value="${o.imageUrl || ''}" placeholder="https://… (endereço da foto)"></label>
     </div><div class="stack">
-      <label class="f">Texto do post<textarea name="text" style="min-height:260px">${o.preview}</textarea></label>
+      <label class="f">Texto do post<textarea name="text" style="min-height:260px" placeholder="Texto que vai sair no grupo">${o.preview}</textarea></label>
       <div class="help">Mexeu no texto? Ele sai exatamente como está aqui (precisa continuar com o link).</div>
     </div></div>`,
     foot: html`<button class="btn ghost" data-x2>Cancelar</button><button class="btn primary" id="save">${icon('check')} Salvar</button>`,

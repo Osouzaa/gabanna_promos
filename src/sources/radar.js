@@ -8,6 +8,7 @@
 // Cada oferta encontrada passa pelo mesmo caminho das mensagens dos grupos (processText): o link
 // vira o seu, cupons seguem as suas regras, filtros e aprovação valem igual. Vai devagar: uma
 // página por vez, com intervalo, e no máximo `maxPerRun` ofertas por rodada.
+import { BLOCKED } from './coupon-feed.js';
 import { config, saveConfig } from '../config.js';
 import { kvGet, kvSet } from '../store.js';
 import { processText } from '../clone.js';
@@ -101,6 +102,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function get(url) {
   const r = await fetch(url, { headers: { 'user-agent': UA, 'accept-language': 'pt-BR,pt;q=0.9' }, signal: AbortSignal.timeout(20e3) });
+  if (r.status === 403 && url.startsWith(PELANDO)) throw new Error(BLOCKED);
   if (!r.ok) throw new Error(`${new URL(url).hostname} respondeu ${r.status}`);
   return r.text();
 }
@@ -218,7 +220,14 @@ export async function runRadar({ manual = false } = {}) {
   try {
     // Pelando
     if (c.pelando) {
-      const list = (await pelandoRecent()).filter((d) => !seen.has(d.id));
+      let list = [];
+      try {
+        list = (await pelandoRecent()).filter((d) => !seen.has(d.id));
+      } catch (err) {
+        // segue para os feeds RSS: uma fonte fora do ar não para as outras
+        radarState.lastError = err.message;
+        console.error('[radar]', err.message);
+      }
       for (const d of list) {
         if (budget <= 0) break;
         // palavra bloqueada no título: nem abre a página

@@ -21,7 +21,7 @@ export async function render(view) {
         <div class="stack" style="gap:16px">
           <div class="card">
             <div class="tabs-line" style="margin:-4px -4px 14px">${t.stores.map((s) => html`<button class="${s === store ? 'on' : ''}" data-s="${s}">${storeChip(s)}</button>`)}</div>
-            <label class="f">Modelo de ${store}<textarea id="tpl" style="min-height:300px">${drafts[store]}</textarea></label>
+            <label class="f">Modelo de ${store}<textarea id="tpl" style="min-height:300px" placeholder="Escreva o modelo do post. Ex.: *{titulo}*&#10;Por: {preco_por}&#10;{link}">${drafts[store]}</textarea></label>
             <div class="row" style="margin-top:10px"><button class="btn sm ghost" id="reset">${icon('refresh')} Voltar ao padrão</button><span class="help">Precisa ter {link}. Mensagens copiadas com vários produtos saem como vieram.</span></div>
             <details style="margin-top:12px"><summary class="small muted" style="cursor:pointer">Variáveis disponíveis</summary><div class="kv" style="margin-top:8px">${VARS.map(([v, d]) => html`<dt class="mono">${v}</dt><dd style="font-family:var(--font)">${d}</dd>`)}</div></details>
           </div>
@@ -34,7 +34,7 @@ export async function render(view) {
             <div class="stack">
               <label class="switch"><input type="checkbox" name="card" ${msg.card ? 'checked' : ''}><span class="tr"></span>Gerar card com preço e marca (em vez da foto pura)</label>
               <label class="f">Como a imagem vai<select name="imageMode"><option value="preview" ${msg.imageMode === 'preview' ? 'selected' : ''}>Prévia do link (não enche a galeria de quem recebe)</option><option value="photo" ${msg.imageMode === 'photo' ? 'selected' : ''}>Foto com legenda</option></select></label>
-              <div class="grid g2"><label class="f">Rodapé padrão {rodape}<input name="footer" value="${msg.footer}"></label><label class="f">Tamanho máximo do título<input name="titleMax" type="number" min="20" max="160" value="${msg.titleMax}"></label></div>
+              <div class="grid g2"><label class="f">Rodapé padrão {rodape}<input name="footer" value="${msg.footer}" placeholder="Ex.: Preço e estoque podem mudar a qualquer momento."></label><label class="f">Tamanho máximo do título<input name="titleMax" type="number" min="20" max="160" value="${msg.titleMax}" placeholder="Ex.: 60"></label></div>
             </div>
           </div>
         </div>
