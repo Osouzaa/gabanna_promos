@@ -17,7 +17,7 @@ import { renderTemplate, templateVars } from './format.js';
 import { alertOnce } from './alerts.js';
 
 const GRAPH = 'https://graph.instagram.com';
-const API_VERSION = 'v21.0';
+const API_VERSION = 'v26.0'; // a Meta desliga cada versão uns 2 anos depois de lançada (a v26 saiu em julho de 2026)
 export const PUBLIC_DIR = path.join(DATA_DIR, 'public');
 fs.mkdirSync(PUBLIC_DIR, { recursive: true });
 // cópias para o Instagram só existem durante a publicação: as de uma execução anterior podem ir embora
