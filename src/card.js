@@ -2,8 +2,10 @@
 // Nome e descrição do produto ficam só na mensagem (o texto com o link continua na legenda, clicável).
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import sharp from 'sharp';
 import { ROOT, DATA_DIR } from './paths.js';
+import { couponSvg } from './coupon-card.js';
 
 const W = 1080;
 const H = 1080;
@@ -132,6 +134,38 @@ async function fillFrame(buf) {
   return sharp(flat).ensureAlpha().composite([{ input: mask, blend: 'dest-in' }]).png().toBuffer();
 }
 
+/** Logo redonda com contorno caramelo (o fundo dela é escuro como o do card). */
+async function brandLogo(L) {
+  const circle = Buffer.from(`<svg width="${L}" height="${L}"><circle cx="${L / 2}" cy="${L / 2}" r="${L / 2}"/></svg>`);
+  // contorno caramelo: o fundo da logo é escuro como o do card
+  const ring = Buffer.from(`<svg width="${L}" height="${L}"><circle cx="${L / 2}" cy="${L / 2}" r="${L / 2 - 2}" fill="none" stroke="#d6a66b" stroke-width="4"/></svg>`);
+  return sharp(await sharp(await sharp(fs.readFileSync(path.join(ROOT, 'public', 'logo.png'))).resize(L, L, { kernel: 'lanczos3' }).png().toBuffer())
+    .composite([{ input: circle, blend: 'dest-in' }])
+    .png()
+    .toBuffer())
+    .composite([{ input: ring }])
+    .png()
+    .toBuffer();
+}
+
+/** Os cupons de um post de cupom. O código que vale é o da oferta (pode ter sido editado no painel). */
+export function couponsOf(offer) {
+  const codes = offer.coupons?.length ? offer.coupons : [offer.coupon].filter(Boolean);
+  return codes.map((code) => ({ code, benefit: offer.benefits?.find((b) => b.code === code)?.benefit || '' }));
+}
+
+/** Imagem do post de cupom (tíquete na cor da loja). Devolve o caminho do JPG. */
+export async function renderCouponCard(offer) {
+  const svg = couponSvg({ store: offer.store, title: offer.title, coupons: couponsOf(offer) }, STORE_COLOR[offer.store] || '#d6a66b', STORE_INK[offer.store] || '#2a150d');
+  const L = 180;
+  const out = path.join(CARD_DIR, `${offer.id || crypto.randomUUID()}.jpg`);
+  await sharp(Buffer.from(svg))
+    .composite([{ input: await brandLogo(L), left: W - L - 70, top: H - L - 34 }])
+    .jpeg({ quality: 90, mozjpeg: true, chromaSubsampling: '4:4:4' })
+    .toFile(out);
+  return out;
+}
+
 /**
  * Desenha o card e devolve o caminho do JPG.
  * o = { id, title, store, price, oldPrice, discount, coupon, photo }
@@ -224,16 +258,7 @@ export async function renderCard(o) {
 
   // marca: logo redonda no canto inferior direito
   const L = 210;
-  const circle = Buffer.from(`<svg width="${L}" height="${L}"><circle cx="${L / 2}" cy="${L / 2}" r="${L / 2}"/></svg>`);
-  // contorno caramelo: o fundo da logo é escuro como o do card
-  const ring = Buffer.from(`<svg width="${L}" height="${L}"><circle cx="${L / 2}" cy="${L / 2}" r="${L / 2 - 2}" fill="none" stroke="#d6a66b" stroke-width="4"/></svg>`);
-  const brand = await sharp(await sharp(await sharp(fs.readFileSync(path.join(ROOT, 'public', 'logo.png'))).resize(L, L, { kernel: 'lanczos3' }).png().toBuffer())
-    .composite([{ input: circle, blend: 'dest-in' }])
-    .png()
-    .toBuffer())
-    .composite([{ input: ring }])
-    .png()
-    .toBuffer();
+  const brand = await brandLogo(L);
   layers.push({ input: brand, left: W - P - L + 16, top: H - L - 22 });
   if (badge) layers.push({ input: Buffer.from(badge), left: 0, top: 0 });
 
@@ -288,10 +313,20 @@ export function cardData(offer) {
 /**
  * Imagem que vai no post. Com `message.card` ligado, gera o card; se não tiver preço
  * (não dá para montar um card útil) ou der erro, usa a foto original. Sem foto do produto
- * não gera card (nunca vai a logo no lugar do produto).
+ * não gera card (nunca vai a logo no lugar do produto). Post de cupom leva sempre a imagem do cupom.
  */
 export async function offerImage(offer, enabled = true) {
   const original = offer.imagePath || offer.imageUrl || null;
+  if (offer.kind === 'cupom') {
+    if (original) return { image: original, card: null }; // você escolheu uma imagem: vale a sua
+    try {
+      const card = await renderCouponCard(offer);
+      return { image: card, card };
+    } catch (err) {
+      console.error('[card] não gerou a imagem do cupom:', err.message);
+      return { image: null, card: null };
+    }
+  }
   if (!enabled) return { image: original, card: null };
   const data = cardData(offer);
   if (!data.price) return { image: original, card: null };

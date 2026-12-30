@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import sharp from 'sharp';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gp-rush-'));
 process.env.STORAGE_DIR = dir;
@@ -30,7 +31,7 @@ const chega = (code, at = Date.now()) => handleMessage({}, { key: { remoteJid: '
 test('cupom passa na frente e avisa o dono; vencido e pausado não saem', async () => {
   const out = [];
   wa.status = 'conectado';
-  wa.sock = { user: { id: '5511999999999:1@s.whatsapp.net' }, sendMessage: async (jid, c) => (out.push({ jid, text: c.text || c.caption }), { key: { id: 'x' } }) };
+  wa.sock = { user: { id: '5511999999999:1@s.whatsapp.net' }, sendMessage: async (jid, c) => (out.push({ jid, text: c.text || c.caption, image: c.image && fs.readFileSync(c.image.url) }), { key: { id: 'x' } }) };
   Object.assign(config.clone, { sourceGroups: ['origem@g.us'] });
   Object.assign(config.posting, { groups: [DEST], startHour: 0, endHour: 24, intervalMinutes: 60, intervalMaxMinutes: 0, instant: false, maxPerDay: 1, paused: true, approval: 'off' });
   config.shopee.searchEveryMinutes = 1e6;
@@ -53,6 +54,26 @@ test('cupom passa na frente e avisa o dono; vencido e pausado não saem', async 
   await new Promise((r) => setTimeout(r, 2500));
   assert.match(out.find((x) => x.jid === DEST)?.text || '', /AGORA30/);
   assert.equal(out.filter((x) => x.jid === DEST).length, 1);
+  const img = await sharp(out.find((x) => x.jid === DEST).image).metadata();
+  assert.deepEqual([img.format, img.width, img.height], ['jpeg', 1080, 1080], 'sai com a imagem do cupom');
+  assert.deepEqual(fs.readdirSync(path.join(dir, 'data', 'cards')), [], 'a imagem é apagada depois do envio');
   assert.match(out.find((x) => x.jid === DONO)?.text || '', /Chegou cupom e já postei em 1 grupo/);
   assert.equal(db.getQueue().some((o) => o.key === 'p1'), true);
+});
+
+test('imagem do cupom: destaca o desconto e nunca inventa um valor', async () => {
+  const { couponHeadline, couponSvg } = await import('../src/coupon-card.js');
+  for (const [text, big, rest] of [
+    ['30% OFF limitado a R$ 60', '30% OFF', 'limitado a R$ 60'],
+    ['R$ 15 OFF em compras acima de R$ 79', 'R$ 15 OFF', 'em compras acima de R$ 79'],
+    ['Cupom Magalu R$ 200 OFF em R$ 2.000', 'R$ 200 OFF', 'em R$ 2.000'],
+    ['Só no app: 20% de desconto', '20% OFF', 'Só no app: 20% de desconto'],
+    ['10% de cashback', '10% CASHBACK', ''],
+    ['Frete grátis acima de R$ 19', 'FRETE GRÁTIS', 'acima de R$ 19'],
+    ['Válido em compras acima de R$ 99', null, 'Válido em compras acima de R$ 99'],
+    ['', null, ''],
+  ]) assert.deepEqual(couponHeadline(text), { big, rest }, text);
+  const svg = couponSvg({ store: 'Shopee', coupons: [{ code: 'A<B', benefit: '' }], title: 'Cupom Shopee: A<B' }, '#fff', '#000');
+  assert.match(svg, /CUPOM NOVO/);
+  assert.doesNotMatch(svg, /A<B/);
 });

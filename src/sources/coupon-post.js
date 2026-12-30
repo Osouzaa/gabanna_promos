@@ -119,6 +119,7 @@ export async function couponOffer(built, input = {}) {
     title: title || `Cupom ${store}${codes.length ? `: ${codes.join(', ')}` : ''}`,
     coupon: codes[0] || null,
     coupons: codes.length > 1 ? codes : null,
+    benefits: coupons,
     link,
     linkFinal: true, // o link já é o definitivo: o envio não tenta gerar outro
     linkType: /^https?:\/\/meli\.la\//i.test(link) ? 'meli' : undefined,

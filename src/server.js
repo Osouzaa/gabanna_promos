@@ -32,7 +32,7 @@ import { postNext, schedulerState, outgoingQueue } from './scheduler.js';
 import { formatOffer, renderTemplate, templateVars, templateFor, DEFAULT_TEMPLATE, TEMPLATE_STORES, TEMPLATE_BLOCKS } from './format.js';
 import { cloneStats, MEDIA_DIR, recentSenders, processText } from './clone.js';
 import fs from 'node:fs';
-import { cardData, renderCard, deleteCard } from './card.js';
+import { cardData, renderCard, renderCouponCard, deleteCard } from './card.js';
 import { geradorStatus, generateMeliLink, saveGeradorCurl } from './sources/mlgerador.js';
 import { saveMedia } from './media.js';
 import { heartbeat } from './heartbeat.js';
@@ -441,6 +441,14 @@ export function startServer() {
   app.get('/api/card/:id', async (req, res) => {
     const offer = getQueue().find((q) => q.id === req.params.id) || getBlocked().find((q) => q.id === req.params.id);
     if (!offer) return res.status(404).json({ error: 'Oferta não está mais na fila' });
+    if (offer.kind === 'cupom') {
+      try {
+        const file = await renderCouponCard({ ...offer, id: `preview-${offer.id}` });
+        return res.sendFile(file, () => deleteCard(file));
+      } catch (err) {
+        return res.status(500).json({ error: err.message });
+      }
+    }
     const data = cardData(offer);
     if (!data.price) return res.status(422).json({ error: 'Sem preço: essa oferta vai com a foto original, sem card' });
     try {
@@ -524,10 +532,23 @@ export function startServer() {
   });
 
   // ---- Página Cupons: prévia e envio de um post de cupom
+  /** A imagem que vai sair se você não escolher outra, pronta para o <img> da prévia. */
+  const couponImage = async (built) => {
+    let file = null;
+    try {
+      file = await renderCouponCard({ store: built.store, title: built.title, coupons: built.coupons.map((c) => c.code), benefits: built.coupons });
+      return `data:image/jpeg;base64,${(await fs.promises.readFile(file)).toString('base64')}`;
+    } catch (err) {
+      console.error('[card] prévia do cupom:', err.message);
+      return null;
+    } finally {
+      deleteCard(file);
+    }
+  };
   app.post('/api/coupon-post/preview', async (req, res) => {
     try {
-      const { text, link, warning } = await buildCoupon({ ...req.body, finalLink: undefined });
-      res.json({ text, link, warning });
+      const built = await buildCoupon({ ...req.body, finalLink: undefined });
+      res.json({ text: built.text, link: built.link, warning: built.warning, image: await couponImage(built) });
     } catch (err) {
       res.status(400).json({ error: err.message });
     }
@@ -565,7 +586,7 @@ export function startServer() {
   app.post('/api/coupon-feed/:id/draft', async (req, res) => {
     try {
       const { form, built, warning } = await draftCoupon(req.params.id);
-      res.json({ form, text: built.text, link: built.link, warning });
+      res.json({ form, text: built.text, link: built.link, warning, image: await couponImage(built) });
     } catch (err) {
       res.status(400).json({ error: err.message });
     }

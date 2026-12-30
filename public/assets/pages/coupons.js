@@ -24,7 +24,7 @@ export async function render(view) {
         <label class="f">Link para resgatar (opcional)<input name="link" placeholder="https://..." autocomplete="off"></label>
         <label class="f">Observação (opcional)<input name="note" maxlength="500" placeholder="Só no app, vale uma vez por conta"></label>
         <div class="grid g2"><label class="f">Cupom vale até (opcional)<input type="datetime-local" name="until"></label><label class="f">Agendar (opcional)<input type="datetime-local" name="when"></label></div>
-        <label class="f">Imagem (opcional): endereço ou arquivo<div class="row" style="flex-wrap:nowrap"><input name="imageUrl" placeholder="https://..."><label class="btn" style="flex-shrink:0">${icon('image')} Arquivo<input type="file" accept="image/*" id="file" hidden></label></div></label>
+        <label class="f">Outra imagem (opcional; sem ela vai a imagem do cupom)<div class="row" style="flex-wrap:nowrap"><input name="imageUrl" placeholder="https://..."><label class="btn" style="flex-shrink:0">${icon('image')} Arquivo<input type="file" accept="image/*" id="file" hidden></label></div></label>
         <div class="help" id="file-name"></div>
         <button class="btn primary" id="preview" type="button">${icon('eye')} Ver prévia</button>
       </div>
@@ -55,7 +55,7 @@ export async function render(view) {
       </div>
       <div class="help">Cupom não espera na fila: sai na hora, ou na data que você agendar.</div>`;
     const drawPhone = () => {
-      $('#phone', out).innerHTML = phone({ text: $('#text', out).value, image: imageData || formData(form).imageUrl || null, mode: 'photo', link: preview.link });
+      $('#phone', out).innerHTML = phone({ text: $('#text', out).value, image: imageData || formData(form).imageUrl || preview.image || null, mode: 'photo', link: preview.link });
     };
     drawPhone();
     $('#text', out).oninput = drawPhone;
@@ -155,7 +155,7 @@ export async function render(view) {
     if (action === 'edit') {
       const d = await post(`/api/coupon-feed/${id}/draft`);
       for (const [k, v] of Object.entries({ ...d.form, link: d.link })) $(`[name=${k}]`, form).value = v;
-      preview = { text: d.text, link: d.link, warning: d.warning };
+      preview = { text: d.text, link: d.link, warning: d.warning, image: d.image };
       $('#manual', view).open = true;
       drawOut();
       $('#manual', view).scrollIntoView({ behavior: 'smooth' });
