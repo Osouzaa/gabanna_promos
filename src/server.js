@@ -108,7 +108,7 @@ export function startServer() {
   app.post('/api/logout', (req, _res, next) => ((req.user = currentUser(req)), next()), logout);
   app.get('/api/session', async (req, res) => {
     if (!hasAdmin()) await refreshAuth(); // o administrador pode ter sido criado pelo PowerShell com o painel no ar
-    res.json({ authenticated: isAuthenticated(req), hasAdmin: hasAdmin(), user: currentUser(req) });
+    res.json({ authenticated: isAuthenticated(req), hasAdmin: hasAdmin(), user: currentUser(req), setup: hasAdmin() ? undefined : process.env.ADMIN_INVITE ? 'convite' : 'comando' });
   });
   for (const f of ['logo.png', 'favicon.png']) app.get(`/${f}`, (_req, res) => res.sendFile(path.join(PUBLIC, f)));
   app.use('/assets', express.static(path.join(PUBLIC, 'assets')));

@@ -54,6 +54,9 @@ test('sem login nada abre (API responde 401, páginas mandam para o login)', asy
   assert.match(page.headers.get('location'), /^\/login/);
   assert.equal((await fetch(`${base}/health`)).status, 200, 'a saúde fica aberta para a hospedagem');
   assert.equal((await fetch(`${base}/login`)).status, 200);
+  assert.equal((await fetch(`${base}/assets/login-art.webp`)).status, 200, 'a arte da tela de login abre sem login');
+  const session = await (await fetch(`${base}/api/session`)).json();
+  assert.equal(session.setup, undefined, 'com administrador criado, a tela não mostra o primeiro acesso');
 });
 
 test('login errado é recusado e o certo entra', async () => {
