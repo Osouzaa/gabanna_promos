@@ -39,11 +39,24 @@ export function pruneClicks(now = Date.now()) {
 
 export const trackedGroups = () => (Array.isArray(config.clicks?.groups) ? config.clicks.groups : []);
 
+/**
+ * Só troca o link da loja se o endereço for um domínio próprio. O endereço que a hospedagem dá
+ * (algo.up.railway.app) é comprido e parece suspeito no grupo: nele o post sai com o link da loja.
+ */
+export function canTrack(base) {
+  try {
+    const u = new URL(base);
+    return u.protocol === 'https:' && !/\.(railway\.app|onrender\.com)$/i.test(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
 /** Prepara a contagem de uma oferta. Devolve uma função: grupo → link que vai nele (ou o próprio link). */
 export function trackOffer(offer, base) {
   let code = null;
   return (jid) => {
-    if (!trackedGroups().includes(jid) || UNTRACKED_STORES.includes(offer.store) || !/^https:\/\//.test(base || '') || !/^https?:\/\//.test(offer.link || '')) return offer.link;
+    if (!trackedGroups().includes(jid) || UNTRACKED_STORES.includes(offer.store) || !canTrack(base) || !/^https?:\/\//.test(offer.link || '')) return offer.link;
     if (!code) {
       do code = crypto.randomBytes(5).toString('hex'); while (links.has(code));
       links.set(code, { offerId: offer.id, title: String(offer.title || '').slice(0, 160), store: offer.store, url: offer.link, at: Date.now(), jids: [], n: {} });

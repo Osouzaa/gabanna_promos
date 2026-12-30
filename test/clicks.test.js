@@ -33,6 +33,7 @@ test('desligada, em http, na Amazon ou em grupo fora da lista o link não muda',
   assert.equal(C.trackOffer(offer, BASE)('g9'), offer.link);
   assert.equal(C.trackOffer(offer, 'http://localhost:3000')('g1'), offer.link);
   assert.equal(C.trackOffer(offer, '')('g1'), offer.link);
+  for (const host of ['gabanna-promos-production.up.railway.app', 'gabanna.onrender.com']) assert.equal(C.trackOffer(offer, `https://${host}`)('g1'), offer.link, 'endereço da hospedagem não vai para o grupo');
   assert.equal(C.trackOffer({ ...offer, store: 'Amazon' }, BASE)('g1'), offer.link);
 });
 

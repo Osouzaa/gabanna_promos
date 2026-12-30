@@ -21,7 +21,7 @@ import { saveGeradorCurl, geradorStatus } from './sources/mlgerador.js';
 import { learnMyParams } from './sources/mercadolivre.js';
 import { toMagaluLink } from './sources/manual.js';
 import { siteLink } from './site.js';
-import { clickRoute, clicksReport, trackedGroups } from './clicks.js';
+import { clickRoute, clicksReport, trackedGroups, canTrack } from './clicks.js';
 import { COUPON_STORES } from './coupons.js';
 import { parseSequence, restartSequence, sequencePosition, activeSteps } from './sequence.js';
 import { radarView, runRadar, saveRadarConfig, pelandoRecent } from './sources/radar.js';
@@ -309,7 +309,7 @@ export function platformRoutes(app) {
     for (const [jid, g] of Object.entries(r.groups)) g.name = groupName(jid);
     const on = trackedGroups();
     const base = publicUrl() || requestOrigin(req);
-    res.json({ ...r, https: /^https:/.test(publicUrl() || ''), example: `${base}/r/…`, settings: config.posting.groups.map((jid) => ({ jid, name: groupName(jid), on: on.includes(jid) })) });
+    res.json({ ...r, canTrack: canTrack(publicUrl()), example: `${base}/r/…`, settings: config.posting.groups.map((jid) => ({ jid, name: groupName(jid), on: on.includes(jid) })) });
   });
   api.post('/clicks/settings', (req, res) => {
     const want = Array.isArray(req.body?.groups) ? req.body.groups.map(String) : [];
