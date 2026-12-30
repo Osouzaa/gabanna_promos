@@ -16,6 +16,12 @@ Este robô busca promoções, coloca o seu link de afiliado e posta sozinho nos 
 
 ## A plataforma
 
+| Endereço | Finalidade |
+|---|---|
+| `/` | Página pública de apresentação. O convite do grupo e o Instagram vêm de **Configurações → Plataforma e conta** |
+| `/login` | Entrada da equipe |
+| `/painel` | O painel, só com login |
+
 Abra o painel no navegador. Tudo se configura por lá, sem editar arquivo:
 
 | Página | Para quê |
@@ -40,7 +46,7 @@ O painel antigo continua em `/classico` (regras de cupom, cupons vistos, testar 
 
 1. Instale o Node.js 22.13 ou mais novo (você já tem o 24).
 2. Nesta pasta, rode `npm install` e depois `npm start`.
-3. Abra http://localhost:3000. No PC, sem senha, o painel só abre neste computador.
+3. Abra http://localhost:3000/painel. No PC, sem senha, o painel só abre neste computador.
 4. Em **Conexões → WhatsApp**, leia o QR Code com o WhatsApp do número do robô (WhatsApp → Aparelhos conectados).
 5. Em **Grupos**, escolha de onde copiar e onde postar.
 

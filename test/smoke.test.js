@@ -49,7 +49,10 @@ const get = (p, headers = {}) => fetch(base + p, { headers: { cookie, ...headers
 
 test('sem login nada abre (API responde 401, páginas mandam para o login)', async () => {
   assert.equal((await fetch(`${base}/api/queue`)).status, 401);
-  const page = await fetch(`${base}/`, { redirect: 'manual' });
+  const site = await fetch(`${base}/`, { redirect: 'manual' });
+  assert.equal(site.status, 200, 'a apresentação é pública');
+  assert.match(await site.text(), /<h1>/);
+  const page = await fetch(`${base}/painel`, { redirect: 'manual' });
   assert.equal(page.status, 302);
   assert.match(page.headers.get('location'), /^\/login/);
   assert.equal((await fetch(`${base}/health`)).status, 200, 'a saúde fica aberta para a hospedagem');
@@ -71,11 +74,25 @@ test('login errado é recusado e o certo entra', async () => {
 test('todas as telas e módulos do painel carregam', async () => {
   const pages = fs.readdirSync(path.join(root, 'public/assets/pages')).filter((f) => f.endsWith('.js'));
   assert.ok(pages.length >= 10);
-  for (const f of ['/', '/assets/app.js', '/assets/core.js', '/assets/app.css', ...pages.map((p) => `/assets/pages/${p}`)]) {
+  for (const f of ['/', '/painel', '/assets/app.js', '/assets/core.js', '/assets/app.css', ...pages.map((p) => `/assets/pages/${p}`)]) {
     const r = await get(f);
     assert.equal(r.status, 200, f);
     assert.ok((await r.text()).length > 100, `${f} vazio`);
   }
+});
+
+test('página pública: mostra os links salvos no painel e recusa endereço estranho', async () => {
+  const save = (body) => fetch(`${base}/api/settings/platform`, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const site = async () => (await fetch(`${base}/`)).text();
+  assert.doesNotMatch(await site(), /chat\.whatsapp\.com|\{\{/, 'sem link salvo não há botão do grupo');
+  assert.equal((await save({ name: 'Loja <b>X</b>', groupUrl: 'https://chat.whatsapp.com/AbC123' })).status, 200);
+  const page = await site();
+  assert.match(page, /href="https:\/\/chat\.whatsapp\.com\/AbC123"/);
+  assert.doesNotMatch(page, /<b>X<\/b>/, 'o nome não vira HTML');
+  for (const groupUrl of ['javascript:alert(1)', 'https://chat.whatsapp.com.golpe.com/x', 'https://golpe.com/'])
+    assert.equal((await save({ groupUrl })).status, 400, groupUrl);
+  assert.match(await site(), /AbC123/, 'o link recusado não apaga o que valia');
+  await save({ name: '', groupUrl: '' });
 });
 
 test('todas as consultas do painel respondem JSON sem erro', async () => {

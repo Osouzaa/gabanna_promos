@@ -158,7 +158,7 @@
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j.error || 'Não deu para entrar. Tente de novo em instantes.');
       const next = new URLSearchParams(location.search).get('next');
-      location.href = next && next.startsWith('/') && !next.startsWith('//') ? next : '/';
+      location.href = next && next.startsWith('/') && !next.startsWith('//') ? next : '/painel';
     } catch (err) {
       fail(err.message, 'pw');
       $('pw').select();
@@ -195,7 +195,7 @@
     }).catch(() => fail('Sem resposta do painel. Atualize a página para tentar de novo.'));
   } else {
     fetch('/api/session').then((r) => r.json()).then((s) => {
-      if (s.authenticated) return (location.href = '/');
+      if (s.authenticated) return (location.href = '/painel');
       if (s.hasAdmin) return;
       $('title').textContent = 'Crie o primeiro acesso';
       $('sub').textContent = 'Este painel ainda não tem administrador.';

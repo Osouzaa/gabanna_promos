@@ -334,5 +334,5 @@ export function authorize(req, res, next) {
 /** Páginas só do administrador (fora de /api): conectar a conta de uma loja ou do Instagram. */
 export function adminPage(req, res, next) {
   if (req.user?.role === 'admin') return next();
-  res.redirect(`/#/conexoes?erro=${encodeURIComponent('Isso é só para o administrador')}`);
+  res.redirect(`/painel#/conexoes?erro=${encodeURIComponent('Isso é só para o administrador')}`);
 }

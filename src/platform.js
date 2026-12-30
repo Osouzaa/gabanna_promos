@@ -20,6 +20,7 @@ import { addManual } from './sources/manual.js';
 import { saveGeradorCurl, geradorStatus } from './sources/mlgerador.js';
 import { learnMyParams } from './sources/mercadolivre.js';
 import { toMagaluLink } from './sources/manual.js';
+import { siteLink } from './site.js';
 import { radarView, runRadar, saveRadarConfig, pelandoRecent } from './sources/radar.js';
 import {
   connectionsView, newState, consumeState, setMlApp, mlAuthUrl, mlCallback, disconnectMl, setMagalu,
@@ -517,7 +518,13 @@ export function platformRoutes(app) {
     const name = String(req.body?.name || '').trim().slice(0, 60);
     const url = String(req.body?.publicUrl || '').trim().replace(/\/+$/, '');
     if (url && !/^https?:\/\/[^\s/]+$/.test(url)) return res.status(400).json({ error: 'Endereço inválido. Ex.: https://promos.seudominio.com.br' });
-    config.platform = { ...(config.platform || {}), name: name || 'Gabanna Promos', publicUrl: url };
+    const links = {};
+    try {
+      for (const f of ['groupUrl', 'instagramUrl']) if (req.body?.[f] !== undefined) links[f] = siteLink(f, req.body[f]);
+    } catch (err) {
+      return res.status(400).json({ error: err.message });
+    }
+    config.platform = { ...(config.platform || {}), ...links, name: name || 'Gabanna Promos', publicUrl: url };
     saveConfig();
     res.json({ ok: true, platform: config.platform });
   });
@@ -623,11 +630,11 @@ export function platformRoutes(app) {
     try {
       res.redirect(urlFn(redirectUri(req, provider), newState(provider)));
     } catch (err) {
-      res.redirect(`/#/conexoes?erro=${encodeURIComponent(err.message)}`);
+      res.redirect(`/painel#/conexoes?erro=${encodeURIComponent(err.message)}`);
     }
   };
   const callback = (provider, fn) => async (req, res) => {
-    const back = (q) => res.redirect(`/#/conexoes?${q}`);
+    const back = (q) => res.redirect(`/painel#/conexoes?${q}`);
     if (req.query.error) return back(`erro=${encodeURIComponent(String(req.query.error_description || req.query.error))}`);
     if (!consumeState(String(req.query.state || ''), provider)) return back(`erro=${encodeURIComponent('A conexão expirou. Tente de novo.')}`);
     try {

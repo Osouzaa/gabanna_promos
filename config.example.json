@@ -149,7 +149,9 @@
   },
   "platform": {
     "name": "Gabanna Promos",
-    "publicUrl": ""
+    "publicUrl": "",
+    "groupUrl": "",
+    "instagramUrl": ""
   },
   "radar": {
     "enabled": false,

@@ -41,7 +41,10 @@ export async function render(view) {
       <div class="card" id="s-plat"><div class="card-h"><h3>Plataforma</h3><button class="btn primary" data-save="plat">${icon('check')} Salvar</button></div>
         <div class="grid g2"><label class="f">Nome<input name="name" value="${cfg.config.platform?.name || 'Gabanna Promos'}"></label>
         <label class="f">Endereço público (https)<input name="publicUrl" value="${cfg.config.platform?.publicUrl || ''}" placeholder="${acc.publicUrl || 'https://promos.seudominio.com.br'}"></label></div>
-        <div class="help" style="margin-top:8px">Usado nos webhooks, no login das lojas e nas imagens do Instagram. Em branco = detectado sozinho${acc.publicUrl ? ` (agora: ${acc.publicUrl})` : ''}.</div></div>
+        <div class="help" style="margin-top:8px">Usado nos webhooks, no login das lojas e nas imagens do Instagram. Em branco = detectado sozinho${acc.publicUrl ? ` (agora: ${acc.publicUrl})` : ''}.</div>
+        <div class="grid g2" style="margin-top:14px"><label class="f">Convite do grupo do WhatsApp<input name="groupUrl" value="${cfg.config.platform?.groupUrl || ''}" placeholder="https://chat.whatsapp.com/…"></label>
+        <label class="f">Perfil do Instagram<input name="instagramUrl" value="${cfg.config.platform?.instagramUrl || ''}" placeholder="https://www.instagram.com/seuperfil"></label></div>
+        <div class="help" style="margin-top:8px">Aparecem como botões na <a href="/" target="_blank">página pública do site</a>. Em branco, o botão não aparece.</div></div>
       <div class="card" id="s-alr" style="margin-top:16px"><div class="card-h"><div><h3>Avisos para você</h3><div class="hint">O robô avisa quando algo para: WhatsApp caiu, Instagram sem login, fila vazia, banco com erro.</div></div><div class="row" style="gap:8px"><button class="btn" data-act="alert-test" ${al.hasWebhook ? '' : 'disabled'}>${icon('bolt')} Testar</button><button class="btn primary" data-save="alr">${icon('check')} Salvar</button></div></div>
         <label class="switch"><input type="checkbox" name="enabled" ${al.enabled ? 'checked' : ''}><span class="tr"></span>Avisos ligados</label>
         <div class="grid g2" style="margin-top:12px"><label class="f">Seu WhatsApp (opcional)<input name="to" value="${al.to}" placeholder="11 91234-5678" inputmode="tel"></label>

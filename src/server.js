@@ -38,6 +38,8 @@ import { saveMedia } from './media.js';
 import { heartbeat } from './heartbeat.js';
 import { ml, learnMyParams, toMyMlLink } from './sources/mercadolivre.js';
 
+import { renderSite } from './site.js';
+import { publicUrl } from './instagram.js';
 import { requireAuth, authorize, currentUser, login, logout, inviteInfo, acceptInvite, isAuthenticated, hasAdmin, refreshAuth } from './auth.js';
 import { publicRoutes, platformRoutes } from './platform.js';
 import { audit } from './audit.js';
@@ -98,9 +100,12 @@ export function startServer() {
   app.use(sameOrigin);
   publicRoutes(app); // webhooks de entrada (token na URL) e imagens públicas do Instagram
 
-  // ---- Login
   const PUBLIC = path.join(ROOT, 'public');
-  app.get('/login', (req, res) => (isAuthenticated(req) ? res.redirect('/') : res.sendFile(path.join(PUBLIC, 'login.html'))));
+  // apresentação do site: aberta para todo mundo (o painel fica em /painel)
+  app.get('/', (_req, res) => res.type('html').send(renderSite(publicUrl())));
+
+  // ---- Login
+  app.get('/login', (req, res) => (isAuthenticated(req) ? res.redirect('/painel') : res.sendFile(path.join(PUBLIC, 'login.html'))));
   app.get('/api/invite/:token', inviteInfo); // link de convite: a pessoa cria a própria senha
   app.post('/api/invite/:token', express.json(), acceptInvite);
   app.use(audit); // histórico de alterações (o resumo é gravado quando a resposta termina)
@@ -116,6 +121,7 @@ export function startServer() {
   app.use(requireAuth);
   app.use('/api', authorize); // papéis da equipe (leitor, operador, administrador)
   app.use(express.json({ limit: '12mb' })); // foto enviada pelo painel vem em base64
+  app.get('/painel', (_req, res) => res.sendFile(path.join(PUBLIC, 'index.html')));
   app.get('/classico', (_req, res) => res.sendFile(path.join(PUBLIC, 'classico.html')));
   app.use(express.static(PUBLIC));
   platformRoutes(app);
