@@ -8,14 +8,13 @@
 // Cada oferta encontrada passa pelo mesmo caminho das mensagens dos grupos (processText): o link
 // vira o seu, cupons seguem as suas regras, filtros e aprovação valem igual. Vai devagar: uma
 // página por vez, com intervalo, e no máximo `maxPerRun` ofertas por rodada.
-import { BLOCKED } from './coupon-feed.js';
+import { BLOCKED, UA } from './coupon-feed.js';
 import { config, saveConfig } from '../config.js';
 import { kvGet, kvSet } from '../store.js';
 import { processText } from '../clone.js';
 import { enqueue, addBlocked, getQueue } from '../db.js';
 import { emit } from '../events.js';
 
-const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36';
 const PELANDO = 'https://www.pelando.com.br';
 const PAUSE_MS = 4000; // entre uma página e outra
 const SEEN_MAX = 3000;

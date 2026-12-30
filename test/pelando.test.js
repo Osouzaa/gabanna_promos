@@ -10,7 +10,9 @@ process.env.STORAGE_DIR = dir;
 process.env.SECRETS_DIR = path.join(dir, 'x');
 delete process.env.DATABASE_URL;
 const calls = [];
-globalThis.fetch = async (url) => {
+const agents = new Set();
+globalThis.fetch = async (url, init) => {
+  agents.add(init?.headers?.['user-agent']);
   calls.push(String(url));
   if (String(url).includes('pelando')) return new Response('bloqueado', { status: 403 });
   return new Response('<rss><channel><item><title>Assunto qualquer</title><link>https://blog.exemplo.com/1</link><guid>1</guid><description>sem oferta</description></item></channel></rss>', { status: 200 });
@@ -37,4 +39,8 @@ test('cupons: no 403 para na primeira página, sem repetir em cada loja', async 
   calls.length = 0;
   await refreshCoupons();
   assert.equal(calls.filter((u) => u.includes('pelando')).length, 1);
+});
+
+test('o robô se apresenta como robô, sem fingir ser navegador', () => {
+  assert.deepEqual([...agents], ['GabannaPromos/1.0']);
 });

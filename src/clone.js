@@ -4,7 +4,8 @@ import { config } from './config.js';
 import { MEDIA_DIR, saveMedia } from './media.js';
 import { enqueue, wasSeenRecently, recordCoupon, addBlocked, isExpired } from './db.js';
 import { checkFilters, stripPromo } from './filters.js';
-import { applyCouponRules, extractCoupons } from './coupons.js';
+import { applyCouponRules, extractCoupons, parseCouponNotice } from './coupons.js';
+import { couponLink, couponText } from './sources/coupon-post.js';
 import { pricesFromText } from './card.js';
 import { isMlUrl, toMyMlLink } from './sources/mercadolivre.js';
 import { detectStore, convertOtherStore } from './sources/manual.js';
@@ -175,6 +176,11 @@ export async function processText({ text, jid = '', receivedAt = Date.now() }) {
     return ignored('Vencida: a mensagem é antiga, o preço ou o cupom pode não valer mais');
   }
 
+  if (urls.every(isMlUrl)) {
+    const notice = await couponNotice({ text, jid, receivedAt, url: urls[0] });
+    if (notice) return notice;
+  }
+
   let newText = text;
   let first = null;
   let converted = 0;
@@ -257,6 +263,61 @@ export async function processText({ text, jid = '', receivedAt = Date.now() }) {
   return { action: reason ? 'blocked' : 'queue', reason, url: first.sourceUrl, offer, checks, seenCoupons };
 }
 
+const ML_DEALS = 'https://www.mercadolivre.com.br/ofertas';
+
+/**
+ * Aviso de cupom do Mercado Livre: o link do grupo abre a vitrine de quem postou (e nela um produto
+ * qualquer), então não serve para conferir nem para aproveitar. Sai um post de cupom com os códigos
+ * e o SEU link para a página de ofertas. Retorna null se a mensagem não for um aviso de cupom.
+ */
+async function couponNotice({ text, jid, receivedAt, url }) {
+  if (!parseCouponNotice(text)) return null;
+  const store = 'Mercado Livre';
+  const checks = [{ ok: true, note: 'Aviso de cupom: vira um post só com o cupom' }];
+  const seenCoupons = extractCoupons(text);
+  const rules = applyCouponRules(text, store); // cupom de outro afiliado sai ou vira o seu
+  for (const c of rules.changes) checks.push({ ok: c.action !== 'review', note: couponNote(c) });
+  const coupons = parseCouponNotice(rules.text);
+  const ignored = (reason) => ({ action: 'ignored', reason, url, offer: null, checks: [...checks, { ok: false, note: reason }], seenCoupons });
+  if (!coupons) return ignored('O cupom é de outro afiliado ou está nas suas regras de bloqueio');
+  const codes = coupons.map((c) => c.code);
+  const key = `cupom:${store}:${codes.join('+')}`;
+  if (wasSeenRecently(key, 24)) return ignored('Repetida: esse cupom já saiu nas últimas 24 h');
+  const mine = await couponLink(ML_DEALS, store).catch(() => ({ link: '', warning: 'erro' }));
+  const link = mine.warning ? '' : mine.link; // sem link seu garantido, sai só o código
+  checks.push({ ok: !!link, note: link ? 'Link: página de ofertas com a sua identificação' : 'Sem o seu link do Mercado Livre: o post vai só com o código' });
+  const offer = {
+    key,
+    kind: 'cupom',
+    store,
+    title: `Cupom ${store}: ${codes.join(', ')}`.slice(0, 120),
+    text: couponText({ store, coupons, link, linkLabel: 'Aproveite aqui' }),
+    templated: false,
+    imagePath: null,
+    imageUrl: null,
+    link,
+    linkFinal: true, // já é o definitivo: o envio não tenta gerar outro
+    linkType: /^https?:\/\/meli\.la\//i.test(link) ? 'meli' : undefined,
+    sourceUrl: url,
+    sourceGroup: jid,
+    originalText: text.slice(0, 3000),
+    receivedAt,
+    coupon: codes[0],
+    coupons: codes.length > 1 ? codes : null,
+    checks,
+    clone: true,
+    manual: false,
+    pinnedAt: Date.now(), // cupom acaba rápido: passa na frente da fila
+    score: 0,
+  };
+  let reason = rules.review.length ? `Cupom ${rules.review.join(', ')} sem regra: classifique em "Cupons encontrados"` : null;
+  if (!reason) {
+    reason = checkFilters(offer);
+    checks.push({ ok: !reason, note: reason || 'Passou nos filtros' });
+  }
+  return { action: reason ? 'blocked' : 'queue', reason, url, offer, checks, seenCoupons };
+}
+
 function couponNote({ code, kind, action, to }) {
   if (action === 'replace') return `Cupom ${code}: de outro afiliado, trocado por ${to}`;
   if (action === 'review') return `Cupom ${code}: sem regra, precisa da sua revisão`;
@@ -281,8 +342,9 @@ export async function handleMessage(sock, msg, type = 'notify') {
   if (action === 'ignored') return ignore(reason, { text, url, group: jid });
 
   // Foto: imagem enviada, ou a miniatura da prévia do link (meli.la etc.).
+  // Aviso de cupom fica sem ela: costuma ter a marca de quem postou.
   const ext = content?.extendedTextMessage;
-  if (content?.imageMessage || ext?.thumbnailDirectPath || ext?.jpegThumbnail?.length) {
+  if (offer.kind !== 'cupom' && (content?.imageMessage || ext?.thumbnailDirectPath || ext?.jpegThumbnail?.length)) {
     let buf = null;
     try {
       buf = await downloadMediaMessage(msg, 'buffer', {}, { reuploadRequest: sock.updateMediaMessage });

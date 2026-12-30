@@ -21,7 +21,7 @@ fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({
 }));
 
 const { config } = await import('../src/config.js');
-const { applyCouponRules, setCouponInText } = await import('../src/coupons.js');
+const { applyCouponRules, setCouponInText, parseCouponNotice } = await import('../src/coupons.js');
 const { processText } = await import('../src/clone.js');
 const { formatOffer, renderTemplate, shortTitle } = await import('../src/format.js');
 
@@ -141,4 +141,47 @@ test('propaganda de outro perfil nunca sai no post', async () => {
   // nome de produto com palavras parecidas continua
   const ok = await processText({ text: `Ring Light para Instagram e TikTok\nR$ 50\n${LINK}` });
   assert.match(formatOffer(ok.offer), /Ring Light para Instagram/);
+});
+
+// Avisos no formato dos que chegaram nos grupos em 30/12 (o link abria a vitrine de quem postou)
+const VITRINE = 'https://www.mercadolivre.com.br/social/outrapessoa?matt_word=outra';
+const AVISO = `CUPOM NO MERCADO LIVRE 🚨\n\n🎟️ Código: \`QUEROPROMOS20\`\n👉🏻 20% OFF em compras acima de R$ 79 limitado a R$ 60\n\n🔗 ${VITRINE}`;
+
+test('aviso de cupom: lê o código e o benefício, e não confunde com oferta de produto', () => {
+  assert.deepEqual(parseCouponNotice(AVISO), [{ code: 'QUEROPROMOS20', benefit: '20% OFF em compras acima de R$ 79 limitado a R$ 60' }]);
+  assert.deepEqual(parseCouponNotice('NOVO CUPOM MELI\n*ABC30* não conta aqui\nUse o cupom: SEUFAVORITO30 → 30% OFF\nUse o cupom: POUPA35 → 35% OFF'), [
+    { code: 'SEUFAVORITO30', benefit: '30% OFF' },
+    { code: 'POUPA35', benefit: '35% OFF' },
+  ]);
+  assert.deepEqual(parseCouponNotice('🚨 CUPONS MERCADO LIVRE\n→ 10% OFF em compras > R$199 limitado a R$150 >\nCupom: VALE10X'), [{ code: 'VALE10X', benefit: '10% OFF em compras > R$199 limitado a R$150' }]);
+  for (const produto of [
+    `CUPOM ATIVO 🔥\nTênis Nike\nDe R$ 200 por R$ 99\ncupom: ABC10\n${VITRINE}`,
+    `CUPOM ATIVO 🔥\nTênis Nike\n💰 *Por: R$ 99,90*\ncupom: ABC10`,
+    'CUPOM ATIVO\nTênis Nike\n🔥 R$ 99,90 no pix\ncupom: ABC10',
+    'Tênis Nike\nAcabamento novo\ncupom: ABC10',
+    'CUPOM NO MERCADO LIVRE 🚨\nAtive aqui e pesquise pelo produto desejado:',
+    'CUPOM RELAMPAGO\n10% OFF em tudo',
+  ]) assert.equal(parseCouponNotice(produto), null, produto);
+  assert.deepEqual(parseCouponNotice('cupom\nCódigo do produto: ABCD1234'), null);
+});
+
+test('aviso de cupom do Mercado Livre vira post com o seu link, na frente da fila', async () => {
+  const { ml } = await import('../src/sources/mercadolivre.js');
+  const before = ml.params;
+  ml.params = [['matt_word', 'minha'], ['matt_tool', '123']];
+  const r = await processText({ text: AVISO, jid: 'g1' });
+  assert.equal(r.action, 'queue', r.reason);
+  assert.match(r.offer.text, /Use o cupom: \*QUEROPROMOS20\*/);
+  assert.match(r.offer.text, /20% OFF/);
+  assert.match(r.offer.link, /^https:\/\/www\.mercadolivre\.com\.br\/ofertas\?matt_word=minha/);
+  assert.ok(r.offer.text.includes(r.offer.link));
+  assert.doesNotMatch(r.offer.text, /outrapessoa|matt_word=outra/);
+  assert.ok(r.offer.pinnedAt && !r.offer.manual);
+  // cupom de outro afiliado não sai
+  assert.equal((await processText({ text: AVISO.replace('QUEROPROMOS20', 'TURBO99') })).action, 'ignored');
+  ml.params = null;
+  const semLink = await processText({ text: AVISO });
+  assert.equal(semLink.offer.link, '');
+  assert.doesNotMatch(semLink.offer.text, /https?:/);
+  ml.params = before;
 });

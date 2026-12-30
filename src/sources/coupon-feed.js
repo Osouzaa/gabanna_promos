@@ -9,7 +9,7 @@ import { emit } from '../events.js';
 
 const BASE = 'https://www.pelando.com.br/cupons-de-descontos/';
 const SLUGS = { 'Mercado Livre': 'mercado-livre', Shopee: 'shopee', Amazon: 'amazon', Magalu: 'magalu' };
-const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36';
+export const UA = 'GabannaPromos/1.0'; // o robô se apresenta como robô (o robots.txt permite estas páginas)
 export const BLOCKED = 'O Pelando recusou o acesso deste servidor (403). O site bloqueia pedidos vindos da hospedagem; a configuração está certa. Os grupos copiados e as APIs das lojas não dependem dele.';
 const PAUSE_MS = 3000; // entre uma loja e outra
 const REPEAT_MS = 24 * 3600e3; // o mesmo código não sai sozinho duas vezes no dia

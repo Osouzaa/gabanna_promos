@@ -33,17 +33,18 @@ const URL_RE = /https?:\/\/[^\s<>"']+/gi;
 const hasUrl = (l) => /https?:\/\//.test(l);
 
 // Palavras em maiúsculas que aparecem perto de "cupom" mas não são código.
-const NOT_CODE = new Set(['CUPOM', 'CUPONS', 'FRETE', 'GRATIS', 'GRÁTIS', 'DESCONTO', 'LINK', 'AQUI', 'ABAIXO', 'APLICAR', 'ATIVAR', 'RESGATE', 'RESGATAR', 'NOVO', 'NOVOS', 'MELI', 'LOJA', 'SITE', 'VALOR', 'HOJE']);
+const NOT_CODE = new Set(['CUPOM', 'CUPONS', 'FRETE', 'GRATIS', 'GRÁTIS', 'DESCONTO', 'LINK', 'AQUI', 'ABAIXO', 'APLICAR', 'ATIVAR', 'RESGATE', 'RESGATAR', 'NOVO', 'NOVOS', 'MELI', 'LOJA', 'SITE', 'VALOR', 'HOJE', 'MERCADO', 'LIVRE', 'SHOPEE', 'AMAZON', 'MAGALU', 'MAGAZINE', 'LUIZA', 'PARA', 'TODOS', 'TODO', 'LIBERADO', 'LIBERADOS', 'ATIVO', 'ATIVOS', 'EXCLUSIVO', 'URGENTE', 'CORRE', 'VOLTOU', 'CODIGO']);
 
 /**
  * Acha códigos de cupom no texto: "Use o Cupom: TODOSITE2111", "CUPOM *ABC10*",
- * "🎟️ cupom de R$20: XYZ20". Só considera códigos em maiúsculas com 4+ caracteres e
+ * "🎟️ cupom de R$20: XYZ20", "Código: ABC10" (se a mensagem falar de cupom). Só considera códigos em maiúsculas com 4+ caracteres e
  * pelo menos uma letra, na mesma linha da palavra "cupom".
  */
 export function extractCoupons(text) {
   const codes = new Set();
+  const word = /cupo[mn]/i.test(text || '') ? /cupo[mn]|c[oó]digos?(?!\s+d[eo]\s+(?:produto|barras))/i : /cupo[mn]/i;
   for (const line of String(text || '').split('\n')) {
-    const at = line.search(/cupo[mn]/i);
+    const at = line.search(word);
     if (at < 0) continue;
     const rest = line.slice(at).replace(URL_RE, ' ').replace(/[*_~`]/g, ' ');
     for (const [tok] of rest.matchAll(/(?<![\w$])[A-Z0-9][A-Z0-9-]{3,24}(?![\w])/g)) {
@@ -54,6 +55,35 @@ export function extractCoupons(text) {
     }
   }
   return [...codes];
+}
+
+/**
+ * Aviso de cupom: a mensagem anuncia o código, não um produto ("CUPOM NO MERCADO LIVRE 🚨 /
+ * Código: ABC30 / 30% OFF limitado a R$ 60"). Retorna [{ code, benefit }] ou null.
+ */
+export function parseCouponNotice(text) {
+  const lines = String(text || '').replace(URL_RE, ' ').split('\n').map((l) => l.replace(/[*_~`]/g, '').trim()).filter(Boolean);
+  if (!/cupo[mn]/i.test(lines.slice(0, 2).join(' '))) return null;
+  // linha de preço ("De R$ 200", "Por: R$ 99", "R$ 99 no pix"): é oferta de produto com cupom
+  if (lines.some((l) => /^[^\p{L}\d]*(?:(?:de|por)\s*:?\s*)?R\$\s*\d[\d.,]*\s*(?:$|no pix|[àa] vista|em \d|[^\p{L}\d\s])/iu.test(l) || /^[^\p{L}\d]*(?:de|por)\s*:?\s*R\$/iu.test(l))) return null;
+  const at = new Map(); // linha → código
+  for (const code of extractCoupons(lines.join('\n'))) {
+    const i = lines.findIndex((l) => tokenRe(code).test(l));
+    // palavra em maiúsculas na chamada ("CUPOM RELÂMPAGO") não é código
+    if (i >= 0 && !at.has(i) && (i > 0 || /\d/.test(code) || /:\s*\S+$/.test(lines[0]))) at.set(i, code);
+  }
+  if (!at.size) return null;
+  const tidy = (s) => s.replace(/^[^\p{L}\d]+/u, '').replace(/[\s>|•→-]+$/u, '').trim();
+  const useful = (s) => /%|R\$\s*\d|\boff\b|frete/i.test(s);
+  return [...at].map(([i, code]) => {
+    const after = tidy(lines[i].slice(lines[i].search(tokenRe(code)) + code.length));
+    const next = [];
+    for (let k = i + 1; k < lines.length && !at.has(k) && next.length < 2; k++) if (useful(lines[k])) next.push(tidy(lines[k]));
+    const prev = i > 1 && !at.has(i - 1) && useful(lines[i - 1]) ? tidy(lines[i - 1]) : '';
+    const before = tidy(lines[i].slice(0, lines[i].search(tokenRe(code))).replace(/(?:use\s+)?(?:o\s+)?(?:cupo[mn]s?|c[oó]digos?)\s*:?\s*$/i, ''));
+    const benefit = useful(after) ? after : next.length ? next.join(' · ') : useful(before) ? before : prev;
+    return { code, benefit: benefit.slice(0, 120) };
+  });
 }
 
 /** Estado de um código nas listas: 'mine' | 'remove' | 'keep' | 'replace' | null. */

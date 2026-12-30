@@ -60,13 +60,13 @@ export async function couponLink(url, store) {
   return unsure(`Não consegui converter o link da ${store}.`);
 }
 
-export function couponText({ store, title, coupons, link, note }) {
+export function couponText({ store, title, coupons, link, note, linkLabel = 'Resgate aqui' }) {
   const lines = [`🎟️ *${title || `CUPOM ${store.toUpperCase()}`}*`, ''];
   for (const c of coupons) {
     if (c.benefit) lines.push(`✅ ${c.benefit}`);
     lines.push(`Use o cupom: *${c.code}*`, '');
   }
-  if (link) lines.push(`🔗 Resgate aqui: ${link}`, '');
+  if (link) lines.push(`🔗 ${linkLabel}: ${link}`, '');
   if (note) lines.push(note, '');
   lines.push('⏳ Cupom é limitado e pode acabar a qualquer momento.');
   if (config.message?.footer) lines.push('', config.message.footer);
