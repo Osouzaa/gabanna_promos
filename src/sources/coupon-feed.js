@@ -166,7 +166,8 @@ function groupItems(now = Date.now()) {
       code: c.code,
       title: c.benefit || 'Veja as regras no carrinho',
       benefit: c.benefit || '',
-      url: c.store === 'Mercado Livre' ? ML_DEALS : '',
+      url: c.store === 'Mercado Livre' ? ML_DEALS : c.noticeLink || '',
+      mine: c.store !== 'Mercado Livre', // o link guardado já é o seu
       origin: 'grupo',
       temperature: null,
       seenAt: c.notice,
@@ -212,7 +213,7 @@ async function autoQueue(c) {
 export async function draftCoupon(id) {
   const item = allItems().find((x) => x.id === id);
   if (!item) throw new Error('Esse cupom não está mais na lista');
-  const r = item.url ? await couponLink(item.url, item.store).catch((err) => ({ link: '', warning: err.message })) : { link: '', warning: null };
+  const r = item.mine ? { link: item.url, warning: null } : item.url ? await couponLink(item.url, item.store).catch((err) => ({ link: '', warning: err.message })) : { link: '', warning: null };
   const link = r.warning ? '' : r.link;
   if (!link && !item.code) throw new Error(r.warning || 'Cupom sem código e sem link');
   const form = { store: item.store, coupons: item.code ? `${item.code} - ${item.benefit}` : '', title: item.code ? '' : item.benefit.slice(0, 100) };

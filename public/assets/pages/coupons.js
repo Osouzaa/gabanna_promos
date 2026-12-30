@@ -143,7 +143,7 @@ export async function render(view) {
         <div class="row">${c.source ? html`<a class="btn ghost icon" href="${c.source}" target="_blank" rel="noopener" title="Ver no Pelando">${icon('ext')}</a>` : ''}
           <button class="btn ghost" data-act="edit" data-id="${c.id}">${icon('edit')} Editar</button>
           <button class="btn primary" data-act="now" data-id="${c.id}">${icon('send')} Postar agora</button></div></div>`)}
-      ${list.length ? '' : html`${emptyState('ticket', 'Nenhum cupom ainda', 'Quando um dos seus grupos mandar um aviso de cupom do Mercado Livre, ele aparece aqui na hora.')}`}`;
+      ${list.length ? '' : html`${emptyState('ticket', 'Nenhum cupom ainda', 'Quando um dos seus grupos mandar um aviso de cupom do Mercado Livre, da Shopee ou da Magalu, ele aparece aqui na hora.')}`}`;
     for (const b of $$('[data-store]', view)) b.onclick = () => {
       store = b.dataset.store;
       drawFeed();

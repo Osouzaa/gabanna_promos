@@ -38,7 +38,7 @@ export async function couponLink(url, store) {
 
   if (store === 'Mercado Livre') {
     if (u.hostname === 'meli.la') return unsure('Não dá para saber de quem é um meli.la.');
-    if (geradorStatus().configured) {
+    if (geradorStatus().configured && !link.startsWith(ML_DEALS)) { // o gerador só aceita produto
       try {
         return { link: (await generateMeliLink(link)).short, warning: null };
       } catch (err) {
@@ -67,7 +67,8 @@ export function couponText({ store, title, coupons, link, note, linkLabel = 'Res
   const lines = [`🎟️ *${title || `CUPOM ${store.toUpperCase()}`}*`, ''];
   for (const c of coupons) {
     if (c.benefit) lines.push(`✅ ${c.benefit}`);
-    lines.push(`Use o cupom: *${c.code}*`, '');
+    if (c.code) lines.push(`Use o cupom: *${c.code}*`);
+    lines.push('');
   }
   if (link) lines.push(`🔗 ${linkLabel}: ${link}`, '');
   if (note) lines.push(note, '');

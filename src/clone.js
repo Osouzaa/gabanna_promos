@@ -5,11 +5,11 @@ import { notifyOwner } from './whatsapp.js';
 import { MEDIA_DIR, saveMedia } from './media.js';
 import { enqueue, wasSeenRecently, recordCoupon, addBlocked, isExpired, pendingOffers } from './db.js';
 import { checkFilters, stripPromo } from './filters.js';
-import { applyCouponRules, extractCoupons, parseCouponNotice } from './coupons.js';
+import { applyCouponRules, extractCoupons, parseCouponNotice, parseLinkCoupon, namesProduct } from './coupons.js';
 import { couponLink, couponText, ML_DEALS } from './sources/coupon-post.js';
 import { pricesFromText } from './card.js';
 import { isMlUrl, toMyMlLink } from './sources/mercadolivre.js';
-import { detectStore, convertOtherStore } from './sources/manual.js';
+import { detectStore, convertOtherStore, couponPageLink } from './sources/manual.js';
 
 export { MEDIA_DIR };
 
@@ -177,8 +177,11 @@ export async function processText({ text, jid = '', receivedAt = Date.now() }) {
     return ignored('Vencida: a mensagem é antiga, o preço ou o cupom pode não valer mais');
   }
 
-  if (urls.every(isMlUrl)) {
-    const notice = await couponNotice({ text, jid, receivedAt, url: urls[0] });
+  // aviso de cupom: todos os links são da mesma loja (fora convite de grupo e rede social)
+  const shop = urls.filter((u) => !config.clone.removeLinesWith.some((b) => u.includes(b)));
+  const stores = [...new Set(shop.map(detectStore))];
+  if (stores.length === 1 && NOTICE_STORES.includes(stores[0])) {
+    const notice = await couponNotice({ text, jid, receivedAt, url: shop[0], store: stores[0] });
     if (notice) return notice;
   }
 
@@ -264,34 +267,43 @@ export async function processText({ text, jid = '', receivedAt = Date.now() }) {
   return { action: reason ? 'blocked' : 'queue', reason, url: first.sourceUrl, offer, checks, seenCoupons };
 }
 
+const NOTICE_STORES = ['Mercado Livre', 'Shopee', 'Magalu'];
+
 /**
- * Aviso de cupom do Mercado Livre: o link do grupo abre a vitrine de quem postou (e nela um produto
+ * Aviso de cupom. No Mercado Livre o link do grupo abre a vitrine de quem postou (e nela um produto
  * qualquer), então não serve para conferir nem para aproveitar. Sai um post de cupom com os códigos
  * e o SEU link para a página de ofertas. Retorna null se a mensagem não for um aviso de cupom.
  */
-async function couponNotice({ text, jid, receivedAt, url }) {
-  if (!parseCouponNotice(text)) return null;
-  const store = 'Mercado Livre';
+async function couponNotice({ text, jid, receivedAt, url, store }) {
+  const ml = store === 'Mercado Livre';
+  const coded = !!parseCouponNotice(text);
+  const benefit = coded || ml ? null : parseLinkCoupon(text); // Shopee e Magalu: cupom que se resgata na página
+  if (!coded && !benefit) return null;
+  const page = ml ? null : await couponPageLink(url, store);
+  // o link abre um produto e a mensagem fala dele: é oferta com cupom, segue o caminho normal
+  if (page?.product && (!coded || namesProduct(text))) return null;
+  // sem código, o cupom é a página: sem o seu link para ela não há o que postar
+  if (!coded && !page.exact) return null;
   const checks = [{ ok: true, note: 'Aviso de cupom: vira um post só com o cupom' }];
   const seenCoupons = extractCoupons(text);
   const rules = applyCouponRules(text, store); // cupom de outro afiliado sai ou vira o seu
   for (const c of rules.changes) checks.push({ ok: c.action !== 'review', note: couponNote(c) });
-  const coupons = parseCouponNotice(rules.text);
+  const coupons = coded ? parseCouponNotice(rules.text) : [{ code: '', benefit }];
   const ignored = (reason) => ({ action: 'ignored', reason, url, offer: null, checks: [...checks, { ok: false, note: reason }], seenCoupons });
   if (!coupons) return ignored('O cupom é de outro afiliado ou está nas suas regras de bloqueio');
-  const codes = coupons.map((c) => c.code);
-  const key = `cupom:${store}:${codes.join('+')}`;
+  const codes = coupons.map((c) => c.code).filter(Boolean);
+  const key = `cupom:${store}:${codes.join('+') || benefit.toLowerCase()}`;
   if (wasSeenRecently(key, 24)) return ignored('Repetida: esse cupom já saiu nas últimas 24 h');
-  const mine = await couponLink(ML_DEALS, store).catch(() => ({ link: '', warning: 'erro' }));
+  const mine = page || (await couponLink(ML_DEALS, store).catch(() => ({ link: '', warning: 'erro' })));
   const link = mine.warning ? '' : mine.link; // sem link seu garantido, sai só o código
-  checks.push({ ok: !!link, note: link ? 'Link: página de ofertas com a sua identificação' : 'Sem o seu link do Mercado Livre: o post vai só com o código' });
+  checks.push({ ok: !!link, note: link ? 'Link: página da loja com a sua identificação' : `Sem o seu link (${store}): o post vai só com o código` });
   const offer = {
     key,
     kind: 'cupom',
     store,
     benefits: coupons,
-    title: `Cupom ${store}: ${codes.join(', ')}`.slice(0, 120),
-    text: couponText({ store, coupons, link, linkLabel: 'Aproveite aqui' }),
+    title: `Cupom ${store}: ${codes.join(', ') || benefit}`.slice(0, 120),
+    text: couponText({ store, coupons, link, linkLabel: codes.length ? 'Aproveite aqui' : 'Resgate aqui' }),
     templated: false,
     imagePath: null,
     imageUrl: null,
@@ -302,7 +314,7 @@ async function couponNotice({ text, jid, receivedAt, url }) {
     sourceGroup: jid,
     originalText: text.slice(0, 3000),
     receivedAt,
-    coupon: codes[0],
+    coupon: codes[0] || null,
     coupons: codes.length > 1 ? codes : null,
     checks,
     clone: true,
@@ -359,7 +371,7 @@ export async function handleMessage(sock, msg, type = 'notify') {
   }
 
   // anota os cupons como vieram no grupo (para você marcar no painel de quem é cada um)
-  if (offer.kind === 'cupom') for (const c of offer.benefits) recordCoupon({ code: c.code, store: offer.store, title: c.benefit, link: offer.link, notice: receivedAt });
+  if (offer.kind === 'cupom') for (const c of offer.benefits.filter((b) => b.code)) recordCoupon({ code: c.code, store: offer.store, title: c.benefit, link: offer.link, notice: receivedAt });
   else for (const code of seenCoupons) recordCoupon({ code, store: offer.store, title: offer.title, link: offer.link });
 
   if (action === 'blocked') {

@@ -349,7 +349,7 @@ export const expiredToday = () => db.stats.expiredByDay[today()] || 0;
 export function recordCoupon({ code, store, title, link, notice = null }) {
   const c = db.coupons[code] || { code, store, firstSeen: Date.now(), count: 0 };
   Object.assign(c, { store, title, link, lastSeen: Date.now(), count: c.count + 1 });
-  if (notice) Object.assign(c, { notice, benefit: title });
+  if (notice) Object.assign(c, { notice, benefit: title, noticeLink: link });
   db.coupons[code] = c;
   save();
 }

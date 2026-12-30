@@ -55,6 +55,41 @@ export function toMagaluLink(url) {
   return `https://www.magazinevoce.com.br/${id}${p}`;
 }
 
+const isShopeeProduct = (u) => /-i\.\d+\.\d+|^\/product\/\d+\/\d+|^\/[^/]+\/\d{5,}\/\d{5,}/.test(u.pathname);
+
+/**
+ * Link de um aviso de cupom da Shopee ou da Magalu, já seu: { link, product }. `product` = o link do
+ * grupo abre um produto. Página que não dá para usar (login, captcha) vira a página inicial da loja.
+ */
+export async function couponPageLink(url, store) {
+  if (store === 'Magalu') {
+    const id = magaluStoreId();
+    const mine = id ? await convertOtherStore(url, store).catch(() => null) : null;
+    return { link: mine || (id ? `https://www.magazinevoce.com.br/${id}/` : ''), product: !!mine || /\/p\/[^/]+/.test(new URL(url).pathname), exact: !!mine };
+  }
+  if (store !== 'Shopee' || !config.shopee.appId || !config.shopee.secret) return { link: '', product: false, exact: false };
+  const home = 'https://shopee.com.br/';
+  let page = home;
+  let product = false;
+  try {
+    const u = new URL((await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(10e3) })).url);
+    if (/(^|\.)shopee\.com\.br$/.test(u.hostname) && !/^\/(?:buyer|verify|user|login)\b/.test(u.pathname)) {
+      page = u.origin + u.pathname;
+      product = isShopeeProduct(u);
+    }
+  } catch (err) {
+    console.error('[cupom] não abri o link da Shopee:', err.message);
+  }
+  for (const target of new Set([page, home])) {
+    try {
+      return { link: await shopeeShortLink(target), product, exact: target !== home };
+    } catch (err) {
+      console.error('[cupom] link da Shopee:', err.message);
+    }
+  }
+  return { link: '', product, exact: false };
+}
+
 /**
  * Converte link de outra loja (vindo de outro afiliado) para o seu. Retorna null se não der.
  * Amazon: troca a tag. Shopee: gera link curto pela API (precisa das credenciais).

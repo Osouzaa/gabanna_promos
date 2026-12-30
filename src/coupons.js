@@ -57,15 +57,41 @@ export function extractCoupons(text) {
   return [...codes];
 }
 
+const tidy = (s) => s.replace(/^[^\p{L}\d]+/u, '').replace(/[\s>|•→-]+$/u, '').trim();
+const useful = (s) => /%|R\$\s*\d|\boff\b|frete/i.test(s);
+
+/** Linhas da mensagem se ela anuncia cupom logo no começo; null se não, ou se é oferta de produto. */
+function noticeLines(text) {
+  const lines = String(text || '').replace(URL_RE, ' ').split('\n').map((l) => l.replace(/[*_~`]/g, '').trim()).filter(Boolean);
+  if (!/cupo[mn]/i.test(lines.slice(0, 2).join(' '))) return null;
+  // linha de preço ("De R$ 200", "Por: R$ 99", "R$ 99 no pix"): é oferta de produto com cupom
+  if (lines.some((l) => /^[^\p{L}\d]*(?:(?:de|por)\s*:?\s*)?R\$\s*\d[\d.,]*\s*(?:$|no pix|[àa] vista|em \d|[^\p{L}\d\s])/iu.test(l) || /^[^\p{L}\d]*(?:de|por)\s*:?\s*R\$/iu.test(l))) return null;
+  return lines;
+}
+
+/** Cupom sem código, resgatado na página ("CUPOM SHOPEE LIBERADO / R$ 20 OFF acima de R$ 99"): o que ele dá, ou null. */
+export function parseLinkCoupon(text) {
+  const lines = noticeLines(text);
+  if (!lines || extractCoupons(lines.slice(1).join('\n')).length) return null;
+  const good = lines.filter((l) => /\d\s*%|R\$\s*\d[\d.,]*\s*(?:off\b|de\s+desconto)|frete\s+gr[áa]tis/i.test(l));
+  return good.length ? good.slice(0, 2).map(tidy).join(' · ').slice(0, 110) : null;
+}
+
+/** Sobra alguma linha que não é cupom, regra nem chamada para o link: provavelmente o nome de um produto. */
+export function namesProduct(text) {
+  return (noticeLines(text) || []).slice(1).some((l) => {
+    const s = tidy(l);
+    return s.length > 8 && !useful(s) && !/cupo[mn]|c[oó]digo|link|app\b|resgat|aproveit|ativ[ae]|corr[ae]|v[áa]lid|acab|limitad|compr[ae]|carrinho|clique|pesquis|sele[cç]ionad|shopee|magalu|magazine|mercado\s+livre/i.test(s);
+  });
+}
+
 /**
  * Aviso de cupom: a mensagem anuncia o código, não um produto ("CUPOM NO MERCADO LIVRE 🚨 /
  * Código: ABC30 / 30% OFF limitado a R$ 60"). Retorna [{ code, benefit }] ou null.
  */
 export function parseCouponNotice(text) {
-  const lines = String(text || '').replace(URL_RE, ' ').split('\n').map((l) => l.replace(/[*_~`]/g, '').trim()).filter(Boolean);
-  if (!/cupo[mn]/i.test(lines.slice(0, 2).join(' '))) return null;
-  // linha de preço ("De R$ 200", "Por: R$ 99", "R$ 99 no pix"): é oferta de produto com cupom
-  if (lines.some((l) => /^[^\p{L}\d]*(?:(?:de|por)\s*:?\s*)?R\$\s*\d[\d.,]*\s*(?:$|no pix|[àa] vista|em \d|[^\p{L}\d\s])/iu.test(l) || /^[^\p{L}\d]*(?:de|por)\s*:?\s*R\$/iu.test(l))) return null;
+  const lines = noticeLines(text);
+  if (!lines) return null;
   const at = new Map(); // linha → código
   for (const code of extractCoupons(lines.join('\n'))) {
     const i = lines.findIndex((l) => tokenRe(code).test(l));
@@ -73,8 +99,6 @@ export function parseCouponNotice(text) {
     if (i >= 0 && !at.has(i) && (i > 0 || /\d/.test(code) || /:\s*\S+$/.test(lines[0]))) at.set(i, code);
   }
   if (!at.size) return null;
-  const tidy = (s) => s.replace(/^[^\p{L}\d]+/u, '').replace(/[\s>|•→-]+$/u, '').trim();
-  const useful = (s) => /%|R\$\s*\d|\boff\b|frete/i.test(s);
   return [...at].map(([i, code]) => {
     const after = tidy(lines[i].slice(lines[i].search(tokenRe(code)) + code.length));
     const next = [];
