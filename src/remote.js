@@ -133,12 +133,16 @@ async function addLinks(jid, text, cmd, urls) {
       try {
         const res = await addManual({ link, coupon, scheduledAt }, { dryRun: preview || convertOnly });
         if (preview) {
-          lines.push(formatOffer(res.offer));
+          lines.push(formatOffer(res.offer) + (res.problem ? `\n\n⚠️ ${res.problem}. Assim ela iria para Barradas.` : ''));
           continue;
         }
         if (convertOnly) {
           // sem identificação de afiliado o link volta igual: avisa em vez de dizer que é seu
-          lines.push(res.offer.link === link ? `⚠️ Não consegui converter esse link:\n${link}` : res.offer.link);
+          lines.push(res.problem ? `⚠️ Não consegui converter esse link (${res.problem}):\n${link}` : res.offer.link);
+          continue;
+        }
+        if (res.blocked) {
+          lines.push(`🚫 Não entrou na fila. ${res.reason}.\nFicou em Barradas, no painel: de lá você pode postar mesmo assim.`);
           continue;
         }
         if (!res.ok) {

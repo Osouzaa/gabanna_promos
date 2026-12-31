@@ -124,6 +124,7 @@ async function receive(it, flags) {
     scheduledAt: it.scheduledAt ? Date.parse(it.scheduledAt) || undefined : undefined,
   };
   const r = await addManual(input, { flags });
+  if (r.blocked) return { ok: true, status: 'blocked', reason: r.reason };
   if (!r.ok) return { ok: false, status: 'duplicate', reason: 'Já está na fila ou foi postada há pouco' };
   const q = getQueue().find((x) => x.key === r.offer.key);
   return { ok: true, id: q?.id, status: q?.approval === 'pending' ? 'pending' : 'queued', store: r.offer.store, link: r.offer.link };

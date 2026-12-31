@@ -218,7 +218,7 @@ export async function draftCoupon(id) {
   if (!link && !item.code) throw new Error(r.warning || 'Cupom sem código e sem link');
   const form = { store: item.store, coupons: item.code ? `${item.code} - ${item.benefit}` : '', title: item.code ? '' : item.benefit.slice(0, 100) };
   const built = await buildCoupon({ ...form, finalLink: link, linkLabel: item.origin === 'grupo' ? 'Aproveite aqui' : undefined });
-  return { item, form, built, warning: r.warning ? `Não consegui gerar o SEU link: o post vai sem link. ${r.warning.split(' O link vai')[0]}` : null };
+  return { item, form, built, warning: r.warning ? `Não consegui gerar o SEU link: o post vai sem link. ${r.warning.split(' Sem a confirmação')[0]}` : null };
 }
 
 export async function queueCoupon(id, { postNow = false, auto = false } = {}) {

@@ -6,7 +6,8 @@ import { saveMedia } from '../media.js';
 import { cleanCode, COUPON_STORES } from '../coupons.js';
 import { convertOtherStore, detectStore, magaluStoreId } from './manual.js';
 import { geradorStatus, generateMeliLink } from './mlgerador.js';
-import { ml } from './mercadolivre.js';
+import { myMlParams } from './mercadolivre.js';
+import { ownsMeliLink } from '../affiliate.js';
 
 
 /** Para onde vai o seu link num cupom do Mercado Livre que não tem página própria. */
@@ -32,12 +33,12 @@ export async function couponLink(url, store) {
   const link = String(url || '').trim();
   if (!link) return { link: '', warning: null };
   if (!/^https?:\/\/\S+$/.test(link)) throw new Error('Link inválido: comece com https://');
-  const unsure = (why) => ({ link, warning: `${why} O link vai como você colou: confira que é o SEU link de afiliado.` });
+  const unsure = (why) => ({ link, warning: `${why} Sem a confirmação de que o link é seu, o post vai para Barradas na hora de sair.` });
   if (detectStore(link) !== store) return unsure(`Esse link não parece ser de ${store}.`);
   const u = new URL(link);
 
   if (store === 'Mercado Livre') {
-    if (u.hostname === 'meli.la') return unsure('Não dá para saber de quem é um meli.la.');
+    if (u.hostname === 'meli.la') return (await ownsMeliLink(link)) ? { link, warning: null } : unsure('Não consegui confirmar que esse meli.la é da sua conta.');
     if (geradorStatus().configured && !link.startsWith(ML_DEALS)) { // o gerador só aceita produto
       try {
         return { link: (await generateMeliLink(link)).short, warning: null };
@@ -45,8 +46,9 @@ export async function couponLink(url, store) {
         console.error('[cupom] gerador:', err.message);
       }
     }
-    if (!ml.params) return unsure('O Mercado Livre não está conectado em Conexões.');
-    for (const [k, v] of ml.params) u.searchParams.set(k, v);
+    const params = myMlParams();
+    if (!params) return unsure('O Mercado Livre não está conectado em Conexões.');
+    for (const [k, v] of params) u.searchParams.set(k, v);
     return { link: u.toString(), warning: null };
   }
   if (store === 'Amazon') {

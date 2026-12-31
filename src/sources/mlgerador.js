@@ -113,7 +113,11 @@ async function callApi(productUrl) {
   }
   if (!res.ok || !json) throw new Error(`Portal respondeu ${res.status}`);
   const item = json.urls?.[0];
-  if (!item?.short_url) throw new Error(item?.message || item?.error || 'Portal não devolveu o link');
+  if (!item?.short_url) {
+    const why = item?.message || item?.error;
+    // resposta sobre o produto (pausado, fora do programa...): não é falha da sessão nem do portal
+    throw Object.assign(new Error(why || 'Portal não devolveu o link'), { refused: !!why });
+  }
   return item;
 }
 
@@ -150,6 +154,26 @@ export function generateMeliLink(productUrl) {
   const p = chain.then(run, run);
   chain = p.catch(() => {});
   return p;
+}
+
+/** Esse meli.la foi gerado pela sua sessão? */
+export const isGeneratedLink = (url) => Object.values(cache).some((c) => c.short === url);
+
+/**
+ * Sua identificação (matt_word, matt_tool...) lida do último link que o portal gerou para a sua
+ * etiqueta. Serve para o link padrão quando o "Método antigo" não foi configurado.
+ */
+export function generatedParams() {
+  const tag = config.mercadolivre.accountTag || gerador.tag;
+  if (!tag) return null;
+  const last = Object.entries(cache).filter(([k, v]) => k.startsWith(`${tag}:`) && v.long).sort((a, b) => b[1].at - a[1].at)[0];
+  if (!last) return null;
+  try {
+    const params = [...new URL(last[1].long).searchParams].filter(([k]) => /^matt_/i.test(k) || k === 'forceInApp');
+    return params.some(([k]) => /^matt_/i.test(k)) ? params : null;
+  } catch {
+    return null;
+  }
 }
 
 export function geradorStatus() {

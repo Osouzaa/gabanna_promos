@@ -5,7 +5,8 @@ import crypto from 'node:crypto';
 import { config } from '../config.js';
 import { saveMedia } from '../media.js';
 
-import { enqueue } from '../db.js';
+import { enqueue, addBlocked } from '../db.js';
+import { affiliateProblem } from '../affiliate.js';
 import { shopeeShortLink } from './shopee.js';
 import { toMyMlLink, resolvePage, isSocial, featuredProduct, extractItemId } from './mercadolivre.js';
 import { geradorStatus, generateMeliLink } from './mlgerador.js';
@@ -221,6 +222,15 @@ export async function addManual(input, { dryRun = false, flags = {} } = {}) {
   let info = {};
   let ml = null;
 
+  if (store === 'Loja') {
+    // encurtador (bit.ly, a.co...): vale a loja onde ele abre
+    info = await scrape(link);
+    const opened = info.finalUrl ? detectStore(info.finalUrl) : 'Loja';
+    if (opened !== 'Loja') {
+      store = opened;
+      link = info.finalUrl;
+    }
+  }
   if (store === 'Mercado Livre') {
     ml = await mlLinkInfo(link).catch((err) => {
       console.error('[manual] ML:', err.message);
@@ -230,18 +240,16 @@ export async function addManual(input, { dryRun = false, flags = {} } = {}) {
       link = ml.link;
       info = { title: ml.title, imageUrl: ml.image, price: ml.price };
     }
-  } else {
+  } else if (!info.finalUrl) {
     info = await scrape(link);
-    if (store === 'Loja' && info.finalUrl) store = detectStore(info.finalUrl);
   }
-  if (store === 'Amazon') link = applyAmazonTag(link);
-  if (store === 'Magalu') link = (await convertOtherStore(link, 'Magalu').catch(() => null)) || link;
-  if (store === 'Shopee' && config.shopee.appId && !/shp\.ee|s\.shopee/.test(link)) {
-    try {
-      link = await shopeeShortLink(link);
-    } catch (err) {
-      console.error('[shopee] não gerou link curto:', err.message);
-    }
+  if (['Amazon', 'Magalu', 'Shopee'].includes(store)) {
+    // também o link curto (amzn.to, s.shopee...), que pode ser de outra pessoa
+    const mine = await convertOtherStore(link, store).catch((err) => {
+      console.error(`[manual] ${store}:`, err.message);
+      return null;
+    });
+    link = mine || (store === 'Amazon' ? applyAmazonTag(link) : link);
   }
 
   // Foto: arquivo enviado pelo painel > endereço colado > a que o robô achou na página.
@@ -276,7 +284,13 @@ export async function addManual(input, { dryRun = false, flags = {} } = {}) {
     // webhook: { webhook: nome do endpoint, skipApproval, forceApproval }
     ...flags,
   };
-  if (dryRun) return { ok: true, offer };
+  // sem a sua identificação não entra na fila: fica em Barradas, para você conferir
+  const problem = affiliateProblem(offer);
+  if (dryRun) return { ok: true, offer, problem: problem?.reason || null };
+  if (problem) {
+    addBlocked({ ...offer, affiliateUrls: problem.urls }, problem.reason);
+    return { ok: false, blocked: true, reason: problem.reason, offer };
+  }
   const ok = enqueue(offer);
   if (!ok && imagePath) fs.rm(imagePath, { force: true }, () => {}); // repetida: não guarda a foto
   return { ok, offer };

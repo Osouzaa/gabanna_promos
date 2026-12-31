@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { config } from '../config.js';
 import { enqueue } from '../db.js';
 import { checkFilters } from '../filters.js';
+import { rememberMine } from '../affiliate.js';
 
 const ENDPOINT = 'https://open-api.affiliate.shopee.com.br/graphql';
 
@@ -42,7 +43,7 @@ export async function shopeeShortLink(originUrl) {
     `mutation Link($url: String!) { generateShortLink(input: { originUrl: $url }) { shortLink } }`,
     { url: originUrl },
   );
-  return data.generateShortLink.shortLink;
+  return rememberMine(data.generateShortLink.shortLink);
 }
 
 /** A API às vezes responde "System Error": tenta de novo e, por fim, com a ordem por relevância. */
@@ -91,7 +92,10 @@ export async function collectShopee() {
           score: discount + commission * 200 + Math.log10((p.sales || 0) + 1) * 5,
           manual: false,
         });
-        if (ok) added++;
+        if (ok) {
+          rememberMine(p.offerLink);
+          added++;
+        }
       }
     } catch (err) {
       console.error(`[shopee] erro buscando "${keyword}":`, err.message);

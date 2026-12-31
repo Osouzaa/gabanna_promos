@@ -1,15 +1,16 @@
 // Loop automático: busca ofertas e posta respeitando horário, intervalo e limite diário.
 import fs from 'node:fs';
 import { config } from './config.js';
-import { nextOffer, getOffer, markPosted, removeFromQueue, postedToday, pruneQueue, pruneOld, updateOffer, retryWaitingLinks, isExpired, inFlight, orderedQueue, scheduledOffers, getHistory } from './db.js';
+import { nextOffer, getOffer, markPosted, removeFromQueue, postedToday, pruneQueue, pruneOld, updateOffer, retryWaitingLinks, isExpired, inFlight, blockQueued, orderedQueue, scheduledOffers, getHistory } from './db.js';
 import { filters } from './filters.js';
 import { generateMeliLink, geradorStatus, gerador } from './sources/mlgerador.js';
-import { ml, productPhoto } from './sources/mercadolivre.js';
+import { myMlParams, productPhoto } from './sources/mercadolivre.js';
 import { collectShopee } from './sources/shopee.js';
 import { wa, sendOffer, buildLinkPreview, notifyOwner } from './whatsapp.js';
 import { formatOffer, formatForGroup, groupAccepts, groupOpen } from './format.js';
 import { emit, offerSummary } from './events.js';
 import { autoPublishInstagram, instagramAuto, stageInstagramImage, publicUrl } from './instagram.js';
+import { affiliateProblem } from './affiliate.js';
 import { trackOffer } from './clicks.js';
 import { offerImage, deleteCard } from './card.js';
 import { noteSent } from './sources/coupon-feed.js';
@@ -37,9 +38,10 @@ const isMeliLa = (url) => /^https?:\/\/meli\.la\//i.test(url || '');
 
 /**
  * Mercado Livre: tenta trocar o link pelo meli.la oficial do portal (abre seu perfil,
- * "Indicado por"). Se o gerador não estiver configurado ou der QUALQUER erro, posta com o
- * link padrão (o link direto do produto com sua identificação matt_word/matt_tool), para
- * nunca deixar de postar. Sempre devolve a oferta.
+ * "Indicado por"). Se o gerador não estiver configurado ou falhar (sessão, internet), usa o
+ * link padrão: o link direto do produto com sua identificação matt_word/matt_tool. Quando o
+ * portal recusa o produto (pausado, fora do programa), marca `linkRefused`.
+ * Sempre devolve a oferta; quem decide se ela sai é a trava de comissão (affiliate.js).
  */
 export async function ensureMeliLink(offer) {
   if (offer.linkFinal || offer.store !== 'Mercado Livre' || isMeliLa(offer.link)) return offer;
@@ -50,8 +52,12 @@ export async function ensureMeliLink(offer) {
   try {
     const g = await generateMeliLink(offer.link);
     const text = offer.text ? offer.text.split(offer.link).join(g.short) : offer.text;
-    return updateOffer(offer.id, { link: g.short, text, meliCode: g.code, linkType: 'meli', linkError: null }) || offer;
+    return updateOffer(offer.id, { link: g.short, text, meliCode: g.code, linkType: 'meli', linkError: null, linkRefused: null }) || offer;
   } catch (err) {
+    if (err.refused) {
+      console.log(`[gerador] o portal recusou "${offer.title.slice(0, 40)}": ${err.message}`);
+      return fallbackLink(offer, err.message, err.message);
+    }
     gerador.fallbacks = (gerador.fallbacks || 0) + 1;
     console.error(`[gerador] falhou em "${offer.title.slice(0, 40)}": ${err.message}. Postando com o link padrão.`);
     notifyOwner('gerador', `⚠️ O gerador de links do Mercado Livre falhou: ${err.message}.\n\nAs ofertas do ML estão saindo com o link padrão. Se a sessão expirou, abra o painel → Configurações → Mercado Livre e cole o cURL do createLink de novo.`);
@@ -74,15 +80,15 @@ async function ensurePhoto(offer) {
 }
 
 /** Link padrão com a identificação ATUAL (a oferta pode ter entrado na fila com uma etiqueta antiga). */
-function fallbackLink(offer, error = null) {
+function fallbackLink(offer, error = null, refused = null) {
   let link = offer.link;
   try {
     const u = new URL(offer.link);
-    for (const [k, v] of ml.params || []) u.searchParams.set(k, v);
+    for (const [k, v] of myMlParams() || []) u.searchParams.set(k, v);
     link = u.toString();
   } catch {}
   const text = offer.text ? offer.text.split(offer.link).join(link) : offer.text;
-  return updateOffer(offer.id, { link, text, linkType: 'padrao', linkError: error }) || offer;
+  return updateOffer(offer.id, { link, text, linkType: 'padrao', linkError: error, linkRefused: refused }) || offer;
 }
 
 /** Ordem de saída: no modo "receber e já enviar" é a ordem de chegada. */
@@ -170,8 +176,17 @@ async function sendNext({ force = false, id = null }) {
     return { ok: false, reason: `Nenhum grupo ativo aceita ${next.store}` };
   }
   inFlight.add(next.id);
-  // meli.la oficial (ou link padrão se o gerador falhar) e foto do produto
-  const offer = await ensurePhoto(await ensureMeliLink(next));
+  // meli.la oficial (ou link padrão se o gerador falhar)
+  const linked = await ensureMeliLink(next);
+  // última conferência antes de sair: sem a sua identificação no link, não posta
+  const problem = affiliateProblem(linked);
+  if (problem) {
+    blockQueued({ ...linked, affiliateUrls: problem.urls }, problem.reason);
+    console.log(`[post] barrada: "${String(linked.title).slice(0, 50)}" (${problem.reason})`);
+    notifyOwner('sem-comissao', `🚫 Segurei uma oferta porque o link não garante a sua comissão:\n\n${String(linked.title).slice(0, 80)}\n${problem.reason}\n\nEla está no painel → Fila → Barradas. Se chegarem outras nas próximas horas, elas também ficam lá.`);
+    return { ok: false, blocked: true, reason: `${problem.reason}. Foi para Barradas` };
+  }
+  const offer = await ensurePhoto(linked);
 
   const text = formatOffer(offer);
   const { image, card } = await offerImage(offer, config.message.card);

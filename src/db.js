@@ -199,6 +199,12 @@ export function addBlocked(offer, reason) {
   emit('offer.blocked', `Barrada: ${short(b.title)} (${reason})`, { ...offerSummary(b), reason });
 }
 
+/** Tira da fila e guarda em "Barradas" (a foto continua, para poder liberar depois). */
+export function blockQueued(offer, reason) {
+  db.queue = db.queue.filter((q) => q.id !== offer.id);
+  addBlocked(offer, reason);
+}
+
 export const getBlocked = () => db.blocked;
 
 /**
@@ -208,7 +214,9 @@ export const getBlocked = () => db.blocked;
 export function releaseBlocked(id, transform = (o) => o) {
   const b = db.blocked.find((x) => x.id === id);
   if (!b) return { error: 'Essa oferta não existe mais' };
-  const { blockedReason, ...offer } = b;
+  const { blockedReason, affiliateUrls, ...offer } = b;
+  // barrada pela trava de comissão: você conferiu e liberou esses links
+  if (affiliateUrls) offer.affiliateOk = affiliateUrls;
   offer.receivedAt ??= offer.createdAt;
   if (isExpired(offer)) return { error: 'Essa oferta venceu: o preço ou o cupom pode não valer mais' };
   db.blocked = db.blocked.filter((x) => x.id !== id);

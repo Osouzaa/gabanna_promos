@@ -56,7 +56,7 @@ export async function render(view) {
           <b>Gerador de links oficial (meli.la com “Indicado por”)</b>
           ${g.configured
             ? html`<dl class="kv"><dt>Conta</dt><dd>${g.account || '—'}</dd><dt>Etiqueta</dt><dd>${g.tag || '—'}</dd><dt>Gerados</dt><dd>${g.generated} nesta sessão${g.fallbacks ? ` · ${g.fallbacks} saíram com link padrão` : ''}</dd>${g.error ? html`<dt>Aviso</dt><dd style="color:var(--warn)">${g.error}</dd>` : ''}</dl>`
-            : html`<div class="alert warn">${icon('alert')}<div>Sem o gerador, as ofertas do ML saem com o link padrão (funciona, mas sem “Indicado por”).</div></div>`}
+            : html`<div class="alert warn">${icon('alert')}<div>Sem o gerador, as ofertas do ML saem com o link padrão (com a sua identificação, mas sem “Indicado por”). Sem identificação, elas vão para Barradas.</div></div>`}
           <details ${g.configured ? '' : 'open'}><summary class="small" style="cursor:pointer;color:var(--accent-2)">${g.configured ? 'Atualizar a sessão' : 'Como conectar (2 minutos)'}</summary>
             <div class="steps" style="margin:10px 0">
               <div class="step"><div class="small">Entre no <a href="https://www.mercadolivre.com.br/afiliados/linkbuilder" target="_blank" rel="noopener">Gerador de links do portal de afiliados</a> com a conta que recebe a comissão.</div></div>

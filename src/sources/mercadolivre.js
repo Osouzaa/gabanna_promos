@@ -5,7 +5,7 @@
 // redireciona e guarda os parâmetros de rastreio (os que identificam você). Depois aplica
 // esses mesmos parâmetros em qualquer produto.
 import { config } from '../config.js';
-import { geradorStatus } from './mlgerador.js';
+import { geradorStatus, generatedParams } from './mlgerador.js';
 
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
@@ -15,6 +15,9 @@ const UA =
 const PRODUCT_PARAMS = new Set(['searchVariation', 'position', 'search_layout', 'type', 'tracking_id', 'variation', 'pdp_filters', 'ref']);
 
 export const ml = { params: null, sampleFinalUrl: null, error: null };
+
+/** Os parâmetros que identificam você: do link de exemplo ou, sem ele, do último meli.la gerado. */
+export const myMlParams = () => ml.params || generatedParams();
 
 export const isMlUrl = (url) => /(^|\.)(mercadoli[vb]re\.com(\.br)?|meli\.la)$/i.test(safeHost(url));
 
@@ -276,7 +279,8 @@ export async function learnMyParams() {
 export async function toMyMlLink(url, { hint = '' } = {}) {
   // Com o gerador do portal configurado, o link final (meli.la) é gerado na hora de postar;
   // aqui só precisamos achar o produto. Sem ele, usa os parâmetros aprendidos do seu link.
-  if (!ml.params && !geradorStatus().configured) return null;
+  const params = myMlParams();
+  if (!params && !geradorStatus().configured) return null;
   let { final, html } = await resolvePage(url);
   if (!isMlUrl(final)) return null;
   let featured = null;
@@ -291,7 +295,7 @@ export async function toMyMlLink(url, { hint = '' } = {}) {
   if (!itemId) return null; // não é página de produto
   const u = new URL(final);
   const clean = new URL(u.origin + u.pathname);
-  for (const [k, v] of ml.params || []) clean.searchParams.set(k, v);
+  for (const [k, v] of params || []) clean.searchParams.set(k, v);
   // título/foto/preço da vitrine, quando veio de uma (servem para o card)
   const productText = slugText(final); // o produto escolhido, pelo nome no endereço
   // só confere quando o produto foi escolhido numa vitrine (meli.la de outro afiliado);

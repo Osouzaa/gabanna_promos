@@ -67,7 +67,9 @@ O Gabanna Promos gera um **meli.la oficial** para cada oferta do ML, pelo Gerado
 
 **Etiqueta:** `mercadolivre.accountTag` no `config.json` diz qual etiqueta de afiliado recebe as comissões (ex.: `gabannapromo`). O robô sempre gera os links com essa etiqueta, não importa qual estava selecionada no gerador na hora da captura. Cada link gerado é conferido: se a sessão for de uma conta que não tem essa etiqueta, o post sai com o link padrão e o painel avisa.
 
-Se o gerador falhar (sessão expirada, erro do portal, sem internet), **o post sai mesmo assim, com o link padrão**: o link direto do produto com a sua identificação (`matt_word`/`matt_tool`, aprendida do link em "Método antigo" no painel). O link padrão não mostra "Indicado por". O painel mostra quantos posts saíram assim, e o histórico marca cada post como "link oficial" ou "link padrão". Para voltar ao link oficial, capture de novo (passos 1 a 4).
+Se o gerador falhar (sessão expirada, erro do portal, sem internet), **o post sai com o link padrão**: o link direto do produto com a sua identificação (`matt_word`/`matt_tool`, aprendida do link em "Método antigo" no painel ou do último meli.la gerado). O link padrão não mostra "Indicado por". O painel mostra quantos posts saíram assim, e o histórico marca cada post como "link oficial" ou "link padrão". Para voltar ao link oficial, capture de novo (passos 1 a 4).
+
+**Trava de comissão:** antes de cada envio o robô confere se todos os links de loja são seus (Mercado Livre, Shopee, Amazon e Magalu). Link sem a sua identificação, loja que o robô não converte ou produto que o Mercado Livre recusou (pausado, fora do programa) não é postado: vai para **Barradas**, com o motivo, e você recebe um aviso. "Postar mesmo assim" libera.
 
 ## Copiar promoções de outro grupo (Mercado Livre)
 
