@@ -217,6 +217,13 @@ Para rodar os testes também no PostgreSQL: `TEST_DATABASE_URL=postgres://usuari
 
 O volume guarda só as fotos das ofertas que ainda não saíram: cada foto entra reduzida (até 1280 px) e é apagada quando o post sai ou a oferta vence. O resto fica no PostgreSQL. O volume também impede duas versões do robô ligadas ao mesmo tempo durante um deploy. Não ligue o modo *serverless*: ele dorme e derruba o WhatsApp.
 
+
+### Horário ligado (economia no Railway)
+
+Com a variável `HORARIO_LIGADO=07:55-22:00`, o `src/janela.js` só deixa o robô rodar nesse horário (fuso do `TZ`): religa se ele cair ou for reiniciado pelo painel e, às 22h, desliga com calma e o container para. Quem liga de novo de manhã é o **Cron Schedule** do serviço, `55 10 * * *` (10h55 UTC = 7h55 em Brasília), com a política de reinício **On Failure**.
+
+Para voltar a ficar 24h: apague `HORARIO_LIGADO`, tire o Cron Schedule e volte o reinício para **Always**.
+
 ## Produção numa VPS (alternativa)
 
 1. Numa VPS Linux (1 GB de RAM basta), instale o Node.js 22.13+ e copie esta pasta.
